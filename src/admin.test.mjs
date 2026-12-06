@@ -315,3 +315,20 @@ test('no client-facing page carries an em or en dash', async () => {
     assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /[–—]/, p);
   }
 });
+
+test('a real browser post with Origin "null" works when the browser says same-origin', async () => {
+  const mk = (site) => call(new Request(BASE + '/admin/bookings/new', {
+    method: 'POST',
+    headers: { 'Cf-Access-Jwt-Assertion': TOKEN, origin: 'null', ...(site ? { 'sec-fetch-site': site } : {}),
+      'content-type': 'application/x-www-form-urlencoded' },
+    body: '',
+  }));
+  assert.equal((await mk('same-origin')).status, 303);
+  assert.equal((await mk('cross-site')).status, 403, 'a sandboxed frame elsewhere also says null');
+  assert.equal((await mk(null)).status, 403);
+});
+
+test('pages never ask the browser to send Origin "null"', async () => {
+  const res = await get('/admin');
+  assert.equal(res.headers.get('referrer-policy'), 'same-origin');
+});

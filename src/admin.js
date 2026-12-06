@@ -49,7 +49,10 @@ function html(body, status = 200) {
       // it carries personal data.
       'cache-control': 'no-store',
       'x-robots-tag': 'noindex, nofollow',
-      'referrer-policy': 'no-referrer',
+      // same-origin, not no-referrer: under no-referrer Chrome sends the
+      // Origin of a form post as "null", which the check below must refuse.
+      // same-origin still sends nothing to any other site (Gmail included).
+      'referrer-policy': 'same-origin',
     },
   });
 }
@@ -70,10 +73,14 @@ const redirect = (to, flash) =>
  */
 function sameOrigin(request) {
   const origin = request.headers.get('origin');
-  if (!origin) {
-    const site = request.headers.get('sec-fetch-site');
-    return !site || site === 'same-origin' || site === 'none';
-  }
+  // A browser sends Origin "null" for some same-site posts (a privacy
+  // referrer policy, a page opened from a file). Fall back to Sec-Fetch-Site,
+  // which the browser sets itself and a page cannot forge.
+  const site = request.headers.get('sec-fetch-site');
+  // "null" is also what a sandboxed frame on another site sends, so here the
+  // browser has to say same-origin positively.
+  if (origin === 'null') return site === 'same-origin';
+  if (!origin) return !site || site === 'same-origin' || site === 'none';
   try {
     return new URL(origin).host === new URL(request.url).host;
   } catch {
