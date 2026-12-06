@@ -87,8 +87,10 @@ async function loadKeys(teamDomain) {
  */
 export async function verifyAccess(request, env) {
   const teamDomain = env.ACCESS_TEAM_DOMAIN;
-  const aud = env.ACCESS_AUD;
-  if (!teamDomain || !aud) return { ok: false, reason: 'Access is not configured' };
+  // One tag per Access application, comma separated: the live site's /admin
+  // app and the preview URLs app are separate applications with separate tags.
+  const allowed = String(env.ACCESS_AUD || '').split(',').map((t) => t.trim()).filter(Boolean);
+  if (!teamDomain || !allowed.length) return { ok: false, reason: 'Access is not configured' };
 
   // Access sets the header; the cookie is the fallback for a direct browser hit.
   const token = request.headers.get('Cf-Access-Jwt-Assertion')
@@ -119,7 +121,7 @@ export async function verifyAccess(request, env) {
   // aud is an array. The application's own tag has to be in it, or this is a
   // valid token for a DIFFERENT application on the same team.
   const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!auds.includes(aud)) return { ok: false, reason: 'Wrong audience' };
+  if (!auds.some((a) => allowed.includes(a))) return { ok: false, reason: 'Wrong audience' };
 
   const keys = await loadKeys(teamDomain);
   const jwk = keys.find((k) => k.kid === header.kid);

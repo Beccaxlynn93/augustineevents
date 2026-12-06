@@ -172,3 +172,11 @@ test('an allowed caller gets null, meaning carry on', async () => {
   stubCerts();
   assert.equal(await requireAccess(req(await makeToken()), env), null);
 });
+
+test('ACCESS_AUD may list several applications, comma separated', async () => {
+  stubCerts();
+  const both = { ...env, ACCESS_AUD: `${'b'.repeat(64)}, ${AUD}` };
+  assert.equal((await verifyAccess(req(await makeToken()), both)).ok, true);
+  const other = { ...env, ACCESS_AUD: 'b'.repeat(64) };
+  assert.equal((await verifyAccess(req(await makeToken()), other)).ok, false);
+});
