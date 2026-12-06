@@ -21,6 +21,8 @@ import { buildCatalog } from '../js/catalog.js';
 import { resolveCart, describeQuote, dollars } from '../js/pricing.js';
 import { driveFrom } from './distance.js';
 import { handleRsvp } from './rsvp.js';
+import { handleAdmin, serveClient } from './admin.js';
+import { draftFromInquiry } from './documents.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -129,7 +131,7 @@ async function priceSubmittedCart(payload, env) {
   return { rental_items: out.join('\n'), quote };
 }
 
-async function recordInquiry(request, env) {
+async function recordInquiry(request, env, ctx) {
   const raw = await request.text();
 
   if (raw.length > MAX_BODY_BYTES) {
@@ -249,6 +251,18 @@ async function recordInquiry(request, env) {
     console.warn('inquiry', id, 'partially delivered, failed:', result.failed.join(' | '));
   }
 
+  // Draft a booking with its quote, agreement and invoices for Becca to review
+  // in the console. Last, and fully contained: the lead is stored and she has
+  // been emailed, so a failure here costs nothing but the draft, and she can
+  // still make the booking from the inquiry by hand.
+  // Runs after the response (waitUntil), so the visitor never waits on it.
+  if (id) {
+    const draft = draftFromInquiry(env.augustine_inquiries, id, payload, row).catch((err) => {
+      console.error('inquiry', id, 'stored, but the booking draft failed:', err && err.message);
+    });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(draft); else await draft;
+  }
+
   return json({ ok: true, notified: result.sent });
 }
 
@@ -275,13 +289,39 @@ export default {
         return json({ ok: false, error: 'Use POST.' }, 405);
       }
       try {
-        return await recordInquiry(request, env);
+        return await recordInquiry(request, env, ctx);
       } catch (err) {
         // Never surface a stack trace, and never let a storage failure read as
         // anything the visitor needs to act on. The browser ignores this
         // response either way.
         console.error('inquiry insert failed:', err && err.message);
         return json({ ok: false, error: 'Could not record that right now.' }, 500);
+      }
+    }
+
+    // The admin console. Cloudflare Access sits in front of these paths, and
+    // handleAdmin verifies the token again before doing anything. A failure in
+    // here cannot touch the static pages, which are served before this code runs.
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      try {
+        return await handleAdmin(request, env);
+      } catch (err) {
+        console.error('admin failed:', err && err.stack);
+        return new Response('Something went wrong. Nothing was changed.', {
+          status: 500,
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        });
+      }
+    }
+
+    // A client's quote, agreement or invoice. The token in the path is the
+    // credential, so there is no Access check here on purpose.
+    if (/^\/[qci]\//.test(pathname)) {
+      try {
+        return await serveClient(request, env);
+      } catch (err) {
+        console.error('client document failed:', err && err.message);
+        return new Response(null, { status: 500 });
       }
     }
 

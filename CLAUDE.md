@@ -88,6 +88,42 @@ Never hand-upload through the Cloudflare dashboard.
 **Talking to Becca.** Use plain language. Say "preview link" and "live site", not branch or deploy
 jargon. Never offer her a workaround that needs her to use git, a terminal or the Cloudflare dashboard.
 
+## Admin console (branch `admin`, 2026-12-06, NOT live)
+
+Becca's private console at `/admin`: new inquiries arrive already drafted into a quote,
+agreement and invoices; she reviews, edits, and sends each from her own Gmail. Built on the
+September `contracts` work (recovered from the Mac). Detail and history: vault hub note.
+
+| Path | Purpose |
+|---|---|
+| `src/admin.js` | Console pages (Home, Bookings, Invoices, Inventory) and the client pages `/q/` quote, `/c/` agreement (signed on the page), `/i/` invoice. |
+| `src/documents.js` | Rules: `draftFromInquiry`, `generateVersion` (voids unsigned versions and unpaid invoices, credits paid ones), `signContract`, payments, inventory holds and clashes. |
+| `src/contract.js` | Frozen snapshot builder and the three renderers. Rendering never reads the catalog. |
+| `src/policy.js` | Deposit, balance timing, cancellation ladder, payment details, music terms. **`confirmed: false`**: agreements and invoices cannot be sent or signed until Becca agrees the numbers. Quotes can be sent. |
+| `src/access.js` | Cloudflare Access JWT check, so a missing Access app locks everyone out instead of opening the console. |
+| `migrations/0010_contracts.sql`, `0011_admin.sql` | bookings, contracts, signatures, invoices; item replacement costs. Additive. **Not applied.** |
+
+- **Sending** never emails a client from the Worker: the button records "sent" and opens Gmail
+  (`authuser=raugustinemusic@gmail.com`) with the email written. Becca presses send.
+- **Auto-draft** runs in `ctx.waitUntil` after the inquiry is stored and Becca notified, so it can
+  never cost a lead. Tablescape-only inquiries get a booking with no documents until she adds the
+  design fee as an "other line".
+- **Signing** = typed name + intent box, bound to the snapshot by SHA-256; signing confirms the booking
+  and emails the owners. Payments are recorded by hand (Venmo/Zelle/cash/check).
+- **Inventory holds**: only `confirmed` bookings hold stock; `new`/`draft` show as pending.
+  Window widened by each item's turnaround days. Counts and replacement costs are editable in
+  the console; prices are not (they drive the public site and booking form).
+
+**To go live (in order):** (1) Becca confirms `src/policy.js` numbers + Venmo/Zelle; (2) Justin sets
+up Zero Trust > Access > Applications > Self-hosted for `augustineevents.com/admin` (allow Becca's
+and Justin's emails, one-time PIN), and enables Access on workers.dev/preview URLs in the Worker's
+settings; then `wrangler secret put ACCESS_AUD` and add `"vars": {"ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com"}`
+to `wrangler.jsonc`; (3) back up D1, apply 0010 + 0011 from the Mac; (4) merge to `main`.
+
+**Tests now run on the homelab:** a portable Node 22 works.
+`node --experimental-sqlite --test src/*.test.mjs` (85 tests). `src/testdb.mjs` loads every migration
+in `migrations/` in order, so new ones are tested automatically.
+
 ---
 
 ## What this is

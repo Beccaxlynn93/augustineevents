@@ -296,3 +296,23 @@ export async function sendNotification(env, row, extras = {}) {
     failed: failed.map((f) => `${f.address}: ${f.error}`),
   };
 }
+
+/**
+ * A short plain note to the owners (a contract was signed). Best effort,
+ * same recipients and one-at-a-time sending as the inquiry notification.
+ */
+export async function notifyOwners(env, { subject, text }) {
+  if (!env.EMAIL) return { sent: false };
+  const recipients = (env.NOTIFY_EMAILS || '').split(',').map((a) => a.trim()).filter(Boolean);
+  const to = recipients.length ? recipients : NOTIFY;
+  const results = await Promise.all(to.map(async (address) => {
+    try {
+      await env.EMAIL.send({ to: address, from: FROM, subject, text });
+      return true;
+    } catch (err) {
+      console.error('owner note to', address, 'failed:', err && err.message);
+      return false;
+    }
+  }));
+  return { sent: results.some(Boolean) };
+}

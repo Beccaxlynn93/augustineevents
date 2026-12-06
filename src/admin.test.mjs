@@ -1,0 +1,317 @@
+/**
+ * End to end tests for the admin console and the client's document pages.
+ *
+ * These drive the Worker the way a browser does: real Requests to the real
+ * fetch handler, real form posts, a real signed Access token, and every
+ * migration loaded into in-memory SQLite behind a D1 shim. The point is to
+ * know the whole path works, inquiry to signed agreement to paid invoice,
+ * before it is deployed rather than after Becca finds out.
+ *
+ * Run (Node 22): node --experimental-sqlite --test src/admin.test.mjs
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, d1 } from './testdb.mjs';
+import worker from './index.js';
+import { resetKeyCache } from './access.js';
+import { POLICY } from './policy.js';
+
+const db = freshDb();
+
+// --- a real Access token ---------------------------------------------------
+const TEAM = 'augustine.cloudflareaccess.com';
+const AUD = 'a'.repeat(64);
+const b64url = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pair = await crypto.subtle.generateKey(
+  { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+  true, ['sign', 'verify']);
+const pubJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+resetKeyCache();
+// The only network call the console makes is fetching Access's signing keys.
+globalThis.fetch = async () =>
+  new Response(JSON.stringify({ keys: [{ ...pubJwk, kid: 'k1', alg: 'RS256' }] }), { status: 200 });
+
+const now = Math.floor(Date.now() / 1000);
+const h = b64url(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT' }));
+const pl = b64url(JSON.stringify({ iss: `https://${TEAM}`, aud: [AUD], email: 'raugustinemusic@gmail.com', iat: now, exp: now + 3600 }));
+const sig = b64url(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey,
+  new TextEncoder().encode(`${h}.${pl}`))));
+const TOKEN = `${h}.${pl}.${sig}`;
+
+const sent = [];
+const env = {
+  augustine_inquiries: d1(db),
+  ACCESS_TEAM_DOMAIN: TEAM,
+  ACCESS_AUD: AUD,
+  EMAIL: { send: async (m) => { sent.push(m); } },
+};
+
+const BASE = 'https://augustineevents.com';
+const call = (req) => worker.fetch(req, env, {});
+const get = (path, auth = true) => call(new Request(BASE + path, { headers: auth ? { 'Cf-Access-Jwt-Assertion': TOKEN } : {} }));
+const post = (path, fields, { auth = true, origin = BASE } = {}) => {
+  const body = new URLSearchParams();
+  for (const [k, v] of Object.entries(fields)) {
+    for (const one of [].concat(v)) body.append(k, one);
+  }
+  return call(new Request(BASE + path, {
+    method: 'POST',
+    headers: {
+      ...(auth ? { 'Cf-Access-Jwt-Assertion': TOKEN } : {}),
+      origin,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body,
+  }));
+};
+const inquire = (payload) => call(new Request(BASE + '/api/inquiries', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'cf-connecting-ip': `203.0.113.${Math.floor(Math.random() * 250)}` },
+  body: JSON.stringify(payload),
+}));
+
+const one = (sql, ...a) => { const r = db.prepare(sql).get(...a); return r && { ...r }; };
+const all = (sql, ...a) => db.prepare(sql).all(...a).map((r) => ({ ...r }));
+const location = (res) => res.headers.get('location') || '';
+
+// ---------------------------------------------------------------------------
+
+test('without Access nothing under /admin is served', async () => {
+  const res = await get('/admin', false);
+  assert.equal(res.status, 403);
+  const p = await post('/admin/bookings/new', {}, { auth: false });
+  assert.equal(p.status, 403);
+});
+
+test('a website inquiry is drafted into a booking with quote, agreement and invoices', async () => {
+  const res = await inquire({
+    first_name: 'Hannah', last_name: 'Reed', email: 'hannah@example.com',
+    event_date: '2027-06-12', venue_address: '1 Example Road, Nashville TN',
+    package_type: 'Event Music + Event Rentals', music_package: 'Silver, Duo', music_price: 1100,
+    rental_delivery: 'Pickup', message: 'TEST - ignore',
+    cart: [{ slug: 'brass-candlestick', qty: 50 }, { slug: 'brass-candelabra-3arm', qty: 8 }],
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+
+  const b = one("SELECT * FROM bookings WHERE client_email = 'hannah@example.com'");
+  assert.ok(b, 'a booking was drafted');
+  assert.equal(b.status, 'new');
+  assert.equal(b.source, 'website');
+  assert.equal(b.music_price, 110000);
+  assert.deepEqual(JSON.parse(b.cart), [{ slug: 'brass-candlestick', qty: 50 }, { slug: 'brass-candelabra-3arm', qty: 8 }]);
+  assert.equal(b.rental_start, '2027-06-11T10:00:00.000Z', 'the default 48 hour window');
+
+  const c = one('SELECT * FROM contracts WHERE booking_id = ?', b.id);
+  assert.equal(c.status, 'draft');
+  assert.equal(c.total, 24500 + 110000);
+  const inv = all('SELECT * FROM invoices WHERE booking_id = ? ORDER BY id', b.id);
+  assert.deepEqual(inv.map((v) => v.kind), ['deposit', 'balance']);
+  assert.equal(inv[0].amount + inv[1].amount, c.total);
+  assert.ok(inv.every((v) => v.status === 'draft'));
+
+  // The inquiry was still stored and Becca still notified, first.
+  assert.ok(one("SELECT id FROM inquiries WHERE email = 'hannah@example.com'"));
+  assert.ok(sent.some((m) => /New inquiry/.test(m.subject)));
+});
+
+test('a tablescape-only inquiry becomes a booking that waits for a price', async () => {
+  await inquire({
+    first_name: 'Tess', email: 'tess@example.com', event_date: '2027-08-01',
+    package_type: 'Custom Tablescapes', ts_guests: '80', message: 'TEST - ignore',
+  });
+  const b = one("SELECT * FROM bookings WHERE client_email = 'tess@example.com'");
+  assert.equal(b.status, 'new');
+  assert.match(b.notes, /tablescape/i);
+  assert.match(b.notes, /Guests: 80/);
+  assert.equal(one('SELECT COUNT(*) AS n FROM contracts WHERE booking_id = ?', b.id).n, 0);
+
+  const page = await (await get(`/admin/bookings/${b.id}`)).text();
+  assert.match(page, /Nothing on this booking has a price/);
+
+  // Becca adds the design fee as an extra line and makes the documents.
+  const res = await post(`/admin/bookings/${b.id}`, {
+    client_name: 'Tess', client_email: 'tess@example.com', event_date: '2027-08-01', status: 'new',
+    extra_label: ['Custom tablescape design', '', ''], extra_amount: ['650', '', ''],
+    music_price: '0', delivery_fee: '0', then: 'generate',
+  });
+  assert.equal(res.status, 303);
+  assert.equal(one('SELECT total FROM contracts WHERE booking_id = ?', b.id).total, 65000);
+  assert.equal(one('SELECT status FROM bookings WHERE id = ?', b.id).status, 'draft', 'saving is reviewing');
+});
+
+test('the home page lists what needs Becca', async () => {
+  const html = await (await get('/admin')).text();
+  assert.match(html, /Hannah Reed/);
+  assert.match(html, /New inquiries/);
+  assert.match(html, /Review/);
+});
+
+test('a quote is invisible until sent, and sending opens Becca’s Gmail', async () => {
+  const b = one("SELECT * FROM bookings WHERE client_email = 'hannah@example.com'");
+  const c = one('SELECT * FROM contracts WHERE booking_id = ?', b.id);
+
+  assert.equal((await get(`/q/${c.token}`, false)).status, 404, 'an unsent quote does not exist yet');
+
+  const res = await post(`/admin/send/quote/${c.id}`, {});
+  assert.equal(res.status, 303);
+  const to = new URL(location(res));
+  assert.equal(to.host, 'mail.google.com');
+  assert.equal(to.searchParams.get('to'), 'hannah@example.com');
+  assert.equal(to.searchParams.get('authuser'), 'raugustinemusic@gmail.com');
+  assert.match(to.searchParams.get('body'), new RegExp(`/q/${c.token}`));
+  assert.match(to.searchParams.get('body'), /\$1,345\.00/);
+
+  const q = await get(`/q/${c.token}`, false);
+  assert.equal(q.status, 200);
+  const html = await q.text();
+  assert.match(html, /Your Quote/);
+  assert.doesNotMatch(html, /Deposit to hold the date/, 'placeholder deposit figures are not quoted');
+  assert.ok(one('SELECT quote_viewed_at FROM contracts WHERE id = ?', c.id).quote_viewed_at);
+  assert.equal(one('SELECT status FROM bookings WHERE id = ?', b.id).status, 'draft');
+});
+
+test('agreements and invoices cannot be sent while the terms are placeholders', async () => {
+  const c = one("SELECT c.* FROM contracts c JOIN bookings b ON b.id = c.booking_id WHERE b.client_email = 'hannah@example.com'");
+  const res = await post(`/admin/send/contract/${c.id}`, {});
+  assert.equal(res.status, 409);
+  assert.equal(one('SELECT status FROM contracts WHERE id = ?', c.id).status, 'draft');
+  const v = one('SELECT id FROM invoices WHERE contract_id = ?', c.id);
+  assert.equal((await post(`/admin/send/invoice/${v.id}`, {})).status, 409);
+});
+
+test('once the terms are confirmed: send, sign, pay', async (t) => {
+  POLICY.confirmed = true;
+  POLICY.payment_methods = [{ name: 'Venmo', detail: '@Augustine-Events-Test' }, { name: 'Zelle', detail: '' }];
+  t.after(() => { POLICY.confirmed = false; });
+
+  const b = one("SELECT * FROM bookings WHERE client_email = 'hannah@example.com'");
+  // The old version froze the placeholder terms, so a new one is made.
+  await post(`/admin/bookings/${b.id}/generate`, {});
+  const [v2, v1] = all('SELECT * FROM contracts WHERE booking_id = ? ORDER BY version DESC', b.id);
+  assert.equal(v2.version, 2);
+  assert.equal(v1.status, 'void');
+  assert.ok(all('SELECT status FROM invoices WHERE contract_id = ?', v1.id).every((v) => v.status === 'void'));
+
+  assert.equal((await get(`/c/${v2.token}`, false)).status, 404, 'an unsent agreement does not exist yet');
+  const send = await post(`/admin/send/contract/${v2.id}`, {});
+  assert.equal(send.status, 303);
+  assert.match(location(send), /mail\.google\.com/);
+
+  const page = await (await get(`/c/${v2.token}`, false)).text();
+  assert.match(page, /Sign the agreement/);
+  assert.equal(one('SELECT status FROM contracts WHERE id = ?', v2.id).status, 'viewed');
+
+  // Without ticking the box, nothing is signed.
+  const bad = await post(`/c/${v2.token}/sign`, { typed_name: 'Hannah Reed' }, { auth: false });
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /tick the box/);
+
+  // A form posted from another site is refused.
+  const cross = await post(`/c/${v2.token}/sign`, { typed_name: 'Hannah Reed', agree: 'yes' }, { auth: false, origin: 'https://evil.example' });
+  assert.equal(cross.status, 403);
+
+  const ok = await post(`/c/${v2.token}/sign`, { typed_name: 'Hannah Reed', agree: 'yes' }, { auth: false });
+  assert.equal(ok.status, 303);
+  const signed = one('SELECT * FROM contracts WHERE id = ?', v2.id);
+  assert.equal(signed.status, 'signed');
+  const s = one('SELECT * FROM signatures WHERE contract_id = ?', v2.id);
+  assert.equal(s.typed_name, 'Hannah Reed');
+  assert.equal(s.intent_affirmed, 1);
+  const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signed.snapshot)))]
+    .map((x) => x.toString(16).padStart(2, '0')).join('');
+  assert.equal(s.snapshot_sha256, digest, 'the signature is bound to exactly what was shown');
+  assert.equal(one('SELECT status FROM bookings WHERE id = ?', b.id).status, 'confirmed');
+  assert.ok(sent.some((m) => /^Signed: Hannah Reed/.test(m.subject)), 'the owners are told');
+  assert.match(await (await get(`/c/${v2.token}`, false)).text(), /Signed electronically by <strong>Hannah Reed/);
+
+  // Signing twice signs once.
+  const again = await post(`/c/${v2.token}/sign`, { typed_name: 'Someone Else', agree: 'yes' }, { auth: false });
+  assert.equal(again.status, 400);
+  assert.equal(one('SELECT COUNT(*) AS n FROM signatures WHERE contract_id = ?', v2.id).n, 1);
+
+  // The deposit invoice: sent, viewed, paid.
+  const dep = one("SELECT * FROM invoices WHERE contract_id = ? AND kind = 'deposit'", v2.id);
+  assert.equal((await get(`/i/${dep.token}`, false)).status, 404, 'unsent invoice');
+  await post(`/admin/send/invoice/${dep.id}`, {});
+  const invHtml = await (await get(`/i/${dep.token}`, false)).text();
+  assert.match(invHtml, /@Augustine-Events-Test/);
+  assert.doesNotMatch(invHtml, /<th>Zelle<\/th>/, 'a blank payment method is left off');
+  const paid = await post(`/admin/invoices/${dep.id}/paid`, { method: 'Venmo', paid_on: '2026-12-06', note: '' });
+  assert.equal(paid.status, 303);
+  assert.equal(one('SELECT status FROM invoices WHERE id = ?', dep.id).status, 'paid');
+
+  // A later change of plan: a new version keeps the paid deposit and asks
+  // only for the rest.
+  await post(`/admin/bookings/${b.id}`, {
+    client_name: b.client_name, client_email: b.client_email, event_date: b.event_date, status: 'confirmed',
+    music_package: 'Silver, Duo', music_price: '1100', delivery_fee: '0',
+    'qty_brass-candlestick': '50', 'qty_brass-candelabra-3arm': '8', 'qty_wisteria-chandelier': '1',
+    then: 'generate',
+  });
+  const v3 = one('SELECT * FROM contracts WHERE booking_id = ? ORDER BY version DESC LIMIT 1', b.id);
+  assert.equal(v3.version, 3);
+  assert.equal(one('SELECT status FROM contracts WHERE id = ?', v2.id).status, 'signed', 'a signed version is never voided');
+  assert.equal(one('SELECT status FROM invoices WHERE id = ?', dep.id).status, 'paid', 'a paid invoice is never voided');
+  const open = all("SELECT * FROM invoices WHERE contract_id = ? AND status != 'void'", v3.id);
+  const owed = open.reduce((n, v) => n + v.amount, 0);
+  assert.equal(owed, v3.total - dep.amount);
+});
+
+test('two confirmed bookings cannot quietly share the one chandelier', async () => {
+  const r = await post('/admin/bookings/new', {});
+  const id = Number(/\/admin\/bookings\/(\d+)/.exec(location(r))[1]);
+  await post(`/admin/bookings/${id}`, {
+    client_name: 'Second Client', client_email: 'second@example.com', event_date: '2027-06-13',
+    status: 'confirmed', music_price: '0', delivery_fee: '0', 'qty_wisteria-chandelier': '1',
+  });
+  const page = await (await get(`/admin/bookings/${id}`)).text();
+  assert.match(page, /Inventory overlap/);
+  assert.match(page, /Wisteria Chandelier: this booking wants 1, you own 1/);
+  assert.match(page, /class="bad"/, 'a real shortfall, not just a pending overlap');
+
+  // A week later is fine.
+  await post(`/admin/bookings/${id}`, {
+    client_name: 'Second Client', client_email: 'second@example.com', event_date: '2027-06-26',
+    status: 'confirmed', music_price: '0', delivery_fee: '0', 'qty_wisteria-chandelier': '1',
+  });
+  assert.doesNotMatch(await (await get(`/admin/bookings/${id}`)).text(), /Inventory overlap/);
+});
+
+test('the inventory page shows holds and saves counts', async () => {
+  const html = await (await get('/admin/inventory')).text();
+  assert.match(html, /Wisteria Chandelier/);
+  const item = one("SELECT * FROM items WHERE slug = 'dinner-plate'");
+  const res = await post('/admin/inventory', { [`owned_${item.id}`]: String(item.total_qty + 10), [`repl_${item.id}`]: '4.50' });
+  assert.equal(res.status, 303);
+  const after = one("SELECT * FROM items WHERE slug = 'dinner-plate'");
+  assert.equal(after.total_qty, item.total_qty + 10);
+  assert.equal(after.replacement_cost, 450);
+  // Prices are not editable here.
+  assert.equal(after.unit_price, item.unit_price);
+});
+
+test('invoices and bookings lists render', async () => {
+  assert.match(await (await get('/admin/invoices')).text(), /AME-\d{4}-D2/);
+  assert.match(await (await get('/admin/bookings?show=all')).text(), /Hannah Reed/);
+});
+
+test('a cross site post at the console is refused', async () => {
+  const res = await post('/admin/bookings/new', {}, { origin: 'https://evil.example' });
+  assert.equal(res.status, 403);
+});
+
+test('a made-up token finds nothing', async () => {
+  for (const p of ['/q/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', '/c/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', '/i/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', '/c/short', '/c/lowercase0000000000000000000000']) {
+    assert.equal((await get(p, false)).status, 404, p);
+  }
+});
+
+test('no client-facing page carries an em or en dash', async () => {
+  const c = one("SELECT * FROM contracts WHERE status = 'signed' LIMIT 1");
+  const v = one("SELECT * FROM invoices WHERE status = 'paid' LIMIT 1");
+  for (const p of [`/c/${c.token}`, `/i/${v.token}`]) {
+    const html = await (await get(p, false)).text();
+    assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /[–—]/, p);
+  }
+});
