@@ -78,6 +78,17 @@ export async function generateVersion(db, bookingId) {
   const { catalog } = await loadCatalog(db);
   const snapshot = buildSnapshot(booking, catalog);
 
+  // Nothing the client would see has changed: keep the current version, so a
+  // quote or agreement link already sent stays the one that counts.
+  const current = await db.prepare(
+    "SELECT * FROM contracts WHERE booking_id = ? AND status != 'void' ORDER BY version DESC LIMIT 1").bind(bookingId).first();
+  if (current) {
+    const same = (x) => JSON.stringify({ ...x, generated_at: null });
+    if (same(JSON.parse(current.snapshot)) === same(snapshot)) {
+      return { contractId: current.id, version: current.version, snapshot, unchanged: true };
+    }
+  }
+
   const prev = await db.prepare(
     'SELECT MAX(version) AS v FROM contracts WHERE booking_id = ?').bind(bookingId).first();
   const version = (prev && prev.v ? prev.v : 0) + 1;
@@ -122,12 +133,144 @@ export async function generateVersion(db, bookingId) {
 }
 
 /**
+ * The six music packages as the booking form offers them. The form sends the
+ * option's text ("Silver, Duo · $1,100"), which names the tier but not whether
+ * it is ceremony only, so the coverage comes from here.
+ */
+export const MUSIC_PACKAGES = [
+  { tier: 'Bronze', ensemble: 'Solo', coverage: 'ceremony', price: 55000 },
+  { tier: 'Silver', ensemble: 'Duo', coverage: 'ceremony', price: 110000 },
+  { tier: 'Gold', ensemble: 'Trio', coverage: 'ceremony', price: 200000 },
+  { tier: 'Emerald', ensemble: 'Solo', coverage: 'ceremony and cocktail hour', price: 75000 },
+  { tier: 'Sapphire', ensemble: 'Duo', coverage: 'ceremony and cocktail hour', price: 150000 },
+  { tier: 'Diamond', ensemble: 'Trio', coverage: 'ceremony and cocktail hour', price: 250000 },
+].map((p) => ({ ...p, name: `${p.tier} ${p.ensemble}, ${p.coverage}` }));
+
+/** A form value worth keeping: drops blanks and the placeholders the form sends. */
+export function real(v) {
+  if (v == null) return null;
+  const t = String(v).trim();
+  return !t || /^(none|n\/a|not provided|not given|select one|0)$/i.test(t) ? null : t;
+}
+
+/** "Silver, Duo · $1,100" -> the package, with the form's price as a fallback. */
+export function parseMusic(label, fallbackDollars) {
+  const text = real(label);
+  if (!text) return null;
+  const tier = MUSIC_PACKAGES.find((p) => text.toLowerCase().startsWith(p.tier.toLowerCase()));
+  const m = /\$([\d,]+(?:\.\d{1,2})?)/.exec(text);
+  const priced = m ? Math.round(Number(m[1].replace(/,/g, '')) * 100) : 0;
+  const fallback = Number(fallbackDollars) > 0 && Number(fallbackDollars) < 10000 ? Math.round(Number(fallbackDollars) * 100) : 0;
+  return {
+    package: tier ? tier.name : text.replace(/\s*[·|]\s*\$.*$/, ''),
+    price: priced || fallback || (tier ? tier.price : 0),
+  };
+}
+
+/**
+ * Rental items back out of an inquiry's stored summary.
+ *
+ * Only the summary the website itself writes (describeQuote: "Brass Candlestick
+ * Holders x50: ...", "Wisteria Chandelier x1 at $25.00 = $25.00"), and only an
+ * exact catalog name, so nothing is guessed. Anything else is ignored, and the
+ * full text stays on the page for Becca to read.
+ */
+export function cartFromSummary(text, catalog) {
+  const byName = new Map();
+  for (const it of catalog.items.values()) byName.set(it.name.toLowerCase(), it.slug);
+  const cart = [];
+  for (const line of String(text || '').split('\n')) {
+    const m = /^\s*(.+?) x(\d+)(?::| at )/.exec(line);
+    if (!m) continue;
+    const slug = byName.get(m[1].trim().toLowerCase());
+    const qty = Number(m[2]);
+    if (slug && qty > 0 && !cart.some((l) => l.slug === slug)) cart.push({ slug, qty });
+  }
+  return cart;
+}
+
+/** The tablescape answers, from the structured fields or the stored message. */
+export function tablescapeFrom(payload, message) {
+  const pick = (key, label) => {
+    const v = payload && typeof payload[key] === 'string' ? real(payload[key]) : null;
+    if (v) return v.slice(0, 300);
+    const m = new RegExp(`^${label}:\\s*(.+)$`, 'mi').exec(message || '');
+    return m ? m[1].trim().slice(0, 300) : null;
+  };
+  return { guests: pick('ts_guests', 'Guests'), setting: pick('ts_setting', 'Setting'), theme: pick('theme_inspiration', 'Theme inspiration') };
+}
+
+/**
+ * Everything a booking can take from an inquiry. Shared by the automatic
+ * draft and by "Make a booking" on an older inquiry, so both fill the same way.
+ *
+ * @param row      the inquiry row (as stored)
+ * @param payload  the original posted JSON when there is one (structured cart)
+ */
+export function bookingFromInquiry(row, payload, catalog) {
+  const services = String(row.package_type || '').toLowerCase();
+  const wants = {
+    music: services.includes('music') || !!real(row.music_package),
+    rentals: services.includes('rental') || !!real(row.rental_items),
+    tablescape: services.includes('tablescape'),
+  };
+
+  // The structured cart when the form sent one; otherwise read the summary.
+  let cart = [];
+  if (payload && Array.isArray(payload.cart)) {
+    for (const line of payload.cart.slice(0, 50)) {
+      const qty = Number(line && line.qty);
+      if (line && catalog.items.has(line.slug) && Number.isInteger(qty) && qty > 0) cart.push({ slug: line.slug, qty });
+    }
+  }
+  if (!cart.length && wants.rentals) cart = cartFromSummary(row.rental_items, catalog);
+
+  const music = wants.music ? parseMusic(row.music_package, payload && payload.music_price) : null;
+  const delivery = row.rental_delivery === 'Delivery';
+  const ts = wants.tablescape ? tablescapeFrom(payload, row.message) : null;
+  const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(row.event_date || '') ? row.event_date : null;
+
+  const notes = [];
+  if (wants.tablescape) notes.push('Custom tablescape requested: set the design price.');
+  if (delivery && cart.length) notes.push('Delivery requested: set the delivery fee.');
+  if (wants.rentals && !cart.length) notes.push('Rentals requested, but the items could not be read: add them from the inquiry text.');
+
+  return {
+    client_name: [real(row.first_name), real(row.last_name)].filter(Boolean).join(' ') || 'Unnamed client',
+    client_email: real(row.email) || '',
+    event_date: eventDate,
+    venue_address: real(row.venue_address),
+    fulfilment: delivery ? 'delivery' : 'pickup',
+    delivery_address: delivery ? (real(row.delivery_address) || real(row.venue_address)) : null,
+    music_package: music ? music.package : null,
+    music_price: music ? music.price : 0,
+    cart,
+    window: cart.length ? defaultWindow(eventDate) : { start: null, end: null },
+    tablescape: ts,
+    notes,
+  };
+}
+
+async function insertBooking(db, inquiryId, b, { status, source, notes }) {
+  const now = nowIso();
+  const res = await db.prepare(`
+    INSERT INTO bookings (created_at, updated_at, inquiry_id, client_name, client_email,
+                          event_date, venue_address, rental_start, rental_end, fulfilment,
+                          delivery_address, music_package, music_price, cart, extras,
+                          status, source, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?)`)
+    .bind(now, now, inquiryId, b.client_name, b.client_email, b.event_date, b.venue_address,
+          b.window.start, b.window.end, b.fulfilment, b.delivery_address, b.music_package,
+          b.music_price, JSON.stringify(b.cart), status, source, notes || null)
+    .run();
+  return res.meta.last_row_id;
+}
+
+/**
  * A website inquiry becomes a booking with draft documents.
  *
  * Called by the inquiry endpoint AFTER the inquiry is stored and the
- * notification sent, inside its own try/catch: nothing in here may ever cost
- * a lead. Uses the structured cart the booking form posts (the prose in
- * inquiries.rental_items is for humans and is never parsed back).
+ * notification sent, in waitUntil: nothing in here may ever cost a lead.
  *
  * The booking lands as status 'new' and every document as a draft. Nothing is
  * sent to the client; Becca reviews it in the console first.
@@ -137,52 +280,11 @@ export async function generateVersion(db, bookingId) {
  */
 export async function draftFromInquiry(db, inquiryId, payload, row) {
   const { catalog } = await loadCatalog(db);
-
-  // Only slugs that exist and whole positive quantities. A cart over stock or
-  // under a minimum is kept: Becca resolves it, and generation reports it.
-  const cart = [];
-  if (Array.isArray(payload.cart)) {
-    for (const line of payload.cart.slice(0, 50)) {
-      const qty = Number(line && line.qty);
-      if (line && catalog.items.has(line.slug) && Number.isInteger(qty) && qty > 0) {
-        cart.push({ slug: line.slug, qty });
-      }
-    }
-  }
-
-  const services = String(row.package_type || '').toLowerCase();
-  const wantsMusic = services.includes('music');
-  const music = Number(payload.music_price);
-  const musicCents = wantsMusic && Number.isFinite(music) && music > 0 && music < 10000 ? Math.round(music * 100) : 0;
-  const musicPackage = wantsMusic ? (row.music_package || null) : null;
-
-  const notes = [`Drafted automatically from website inquiry ${inquiryId}.`];
-  if (services.includes('tablescape')) {
-    notes.push('Custom tablescape requested: add the design price as an extra line, then regenerate.');
-    for (const [k, label] of [['ts_guests', 'Guests'], ['ts_setting', 'Setting'], ['theme_inspiration', 'Inspiration']]) {
-      if (typeof payload[k] === 'string' && payload[k].trim()) notes.push(`${label}: ${payload[k].trim().slice(0, 300)}`);
-    }
-  }
-  const delivery = row.rental_delivery === 'Delivery';
-  if (delivery && cart.length) notes.push('Delivery requested: set the delivery fee, then regenerate.');
-
-  const name = [row.first_name, row.last_name].filter(Boolean).join(' ') || 'Unnamed client';
-  const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(row.event_date || '') ? row.event_date : null;
-  const window = cart.length ? defaultWindow(eventDate) : { start: null, end: null };
-  const now = nowIso();
-
-  const res = await db.prepare(`
-    INSERT INTO bookings (created_at, updated_at, inquiry_id, client_name, client_email,
-                          event_date, venue_address, rental_start, rental_end, fulfilment,
-                          delivery_address, music_package, music_price, cart, extras,
-                          status, source, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'new', 'website', ?)`)
-    .bind(now, now, inquiryId, name, row.email || '', eventDate, row.venue_address || null,
-          window.start, window.end, delivery ? 'delivery' : 'pickup',
-          delivery ? (row.delivery_address || null) : null,
-          musicPackage, musicCents, JSON.stringify(cart), notes.join('\n'))
-    .run();
-  const bookingId = res.meta.last_row_id;
+  const b = bookingFromInquiry(row, payload, catalog);
+  const bookingId = await insertBooking(db, inquiryId, b, {
+    status: 'new', source: 'website',
+    notes: [`Drafted automatically from website inquiry ${inquiryId}.`, ...b.notes].join('\n'),
+  });
 
   // Draft the documents when something has a price. A tablescape-only inquiry
   // has none yet, and simply waits for Becca to price it.
@@ -193,6 +295,20 @@ export async function draftFromInquiry(db, inquiryId, payload, row) {
     console.log('booking', bookingId, 'drafted without documents:', err && err.message);
   }
   return { bookingId, drafted: !!version };
+}
+
+/** "Make a booking" on an older inquiry, filled the same way, with documents. */
+export async function bookingFromOlderInquiry(db, inquiryId) {
+  const row = await db.prepare('SELECT * FROM inquiries WHERE id = ?').bind(inquiryId).first();
+  if (!row) return null;
+  const { catalog } = await loadCatalog(db);
+  const b = bookingFromInquiry(row, null, catalog);
+  const bookingId = await insertBooking(db, inquiryId, b, {
+    status: 'draft', source: 'website',
+    notes: [`Made from website inquiry ${inquiryId}.`, ...b.notes].join('\n'),
+  });
+  try { await generateVersion(db, bookingId); } catch { /* waits for a price */ }
+  return bookingId;
 }
 
 // ---------------------------------------------------------------------------

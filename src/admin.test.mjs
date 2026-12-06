@@ -118,16 +118,20 @@ test('a website inquiry is drafted into a booking with quote, agreement and invo
 test('a tablescape-only inquiry becomes a booking that waits for a price', async () => {
   await inquire({
     first_name: 'Tess', email: 'tess@example.com', event_date: '2027-08-01',
-    package_type: 'Custom Tablescapes', ts_guests: '80', message: 'TEST - ignore',
+    package_type: 'Custom Tablescapes', ts_guests: '80',
+    message: 'TEST - ignore\n\nCustom Tablescape details\nGuests: 80\nSetting: Outdoor',
   });
   const b = one("SELECT * FROM bookings WHERE client_email = 'tess@example.com'");
   assert.equal(b.status, 'new');
   assert.match(b.notes, /tablescape/i);
-  assert.match(b.notes, /Guests: 80/);
   assert.equal(one('SELECT COUNT(*) AS n FROM contracts WHERE booking_id = ?', b.id).n, 0);
 
   const page = await (await get(`/admin/bookings/${b.id}`)).text();
-  assert.match(page, /Nothing on this booking has a price/);
+  assert.match(page, /nothing on this booking has a price/);
+  assert.match(page, /80 guests &middot; Outdoor/);
+  assert.match(page, /value="Custom tablescape design for 80 guests"/);
+  assert.doesNotMatch(page, /<h2>Rentals<\/h2>/, 'no rentals section for a tablescape-only booking');
+  assert.doesNotMatch(page, /<h2>Music<\/h2>/);
 
   // Becca adds the design fee as an extra line and makes the documents.
   const res = await post(`/admin/bookings/${b.id}`, {
@@ -331,4 +335,60 @@ test('a real browser post with Origin "null" works when the browser says same-or
 test('pages never ask the browser to send Origin "null"', async () => {
   const res = await get('/admin');
   assert.equal(res.headers.get('referrer-policy'), 'same-origin');
+});
+
+test('the booking page shows only what was asked for', async () => {
+  await inquire({
+    first_name: 'Bree', last_name: 'Stone', email: 'bree@example.com', event_date: '2027-09-18',
+    venue_address: 'Not provided', package_type: 'Event Rentals', music_package: 'None', music_price: 0,
+    rental_delivery: 'Pickup', delivery_address: 'N/A', message: 'TEST - ignore',
+    cart: [{ slug: 'brass-candlestick', qty: 50 }],
+  });
+  const b = one("SELECT * FROM bookings WHERE client_email = 'bree@example.com'");
+  assert.equal(b.venue_address, null, 'placeholders are not copied in');
+  assert.equal(b.music_package, null);
+  const page = await (await get(`/admin/bookings/${b.id}`)).text();
+  const [open] = page.split('Add more rental items');
+  assert.match(open, /<h2>Rentals<\/h2>/);
+  assert.match(open, /Brass Candlestick Holders/);
+  assert.doesNotMatch(open, /Wisteria Chandelier/, 'other items are folded away');
+  assert.doesNotMatch(page, /<h2>Music<\/h2>/);
+  assert.doesNotMatch(page, /<h2>Custom tablescape<\/h2>/);
+  assert.match(page, /Add to this quote/);
+
+  // Saving with nothing changed keeps the same version and links.
+  const c1 = one('SELECT * FROM contracts WHERE booking_id = ?', b.id);
+  await post(`/admin/bookings/${b.id}`, {
+    client_name: b.client_name, client_email: b.client_email, event_date: b.event_date, status: 'new',
+    music_package: '', music_price: '', delivery_fee: '', fulfilment: 'pickup',
+    'qty_brass-candlestick': '50', extra_label: ['Custom tablescape design', ''], extra_amount: ['', ''],
+    rental_start: b.rental_start.slice(0, 16), rental_end: b.rental_end.slice(0, 16), then: 'generate',
+  });
+  const after = all('SELECT * FROM contracts WHERE booking_id = ?', b.id);
+  assert.equal(after.length, 1, 'no new version when nothing on the quote changed');
+  assert.equal(after[0].token, c1.token);
+});
+
+test('an older inquiry is filled from its stored text, music and items included', async () => {
+  db.prepare(`INSERT INTO inquiries (received_at, first_name, last_name, email, event_date, venue_address,
+      package_type, music_package, rental_items, rental_delivery, delivery_address, message)
+    VALUES ('2026-11-01T10:00:00Z','Cara','Bell','cara@example.com','2027-10-02','Not provided',
+      'Event Music + Event Rentals','Sapphire, Duo · $1,500',
+      'Wisteria Chandelier x1 at $25.00 = $25.00
+Brass Candlestick Holders x50: included in Full Brass Candlestick Collection
+Full Brass Candlestick Collection: $175.00
+Rental subtotal: $200.00
+Priced by the website from the live catalog.',
+      'Delivery','12 Oak Lane, Franklin TN','TEST - ignore')`).run();
+  const iq = one("SELECT id FROM inquiries WHERE email = 'cara@example.com'");
+  const res = await post('/admin/bookings/new', { inquiry_id: String(iq.id) });
+  const id = Number(/\/admin\/bookings\/(\d+)/.exec(location(res))[1]);
+  const b = one('SELECT * FROM bookings WHERE id = ?', id);
+  assert.deepEqual(JSON.parse(b.cart), [{ slug: 'wisteria-chandelier', qty: 1 }, { slug: 'brass-candlestick', qty: 50 }]);
+  assert.equal(b.music_package, 'Sapphire Duo, ceremony and cocktail hour');
+  assert.equal(b.music_price, 150000);
+  assert.equal(b.fulfilment, 'delivery');
+  assert.equal(b.delivery_address, '12 Oak Lane, Franklin TN');
+  assert.equal(b.venue_address, null);
+  assert.equal(one('SELECT total FROM contracts WHERE booking_id = ?', id).total, 2500 + 17500 + 150000);
 });

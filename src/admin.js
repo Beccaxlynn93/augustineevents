@@ -27,7 +27,7 @@ import { POLICY } from './policy.js';
 import {
   nowIso, bookingRef, loadCatalog, generateVersion, signContract, markInvoicePaid,
   markInvoiceUnpaid, paidOnBooking, bookingHolds, conflictsFor, composeEmail,
-  gmailComposeUrl, PAY_METHODS,
+  gmailComposeUrl, PAY_METHODS, MUSIC_PACKAGES, real, tablescapeFrom, bookingFromOlderInquiry,
 } from './documents.js';
 import { hashIp } from './guards.js';
 import { notifyOwners } from './email.js';
@@ -400,11 +400,9 @@ function docsCard(booking, contract, invoices, origin) {
   if (!contract) {
     return `<div class="card">
       <h2>Quote, agreement and invoices</h2>
-      <p class="sub">None yet. Nothing on this booking has a price. Add rental items, a music price
-        or a line such as the tablescape design fee below, save, then make the documents.</p>
-      <form method="post" action="/admin/bookings/${booking.id}/generate">
-        <button class="btn" type="submit">Make the documents</button>
-      </form>
+      <p class="sub" style="margin-bottom:0">None yet, because nothing on this booking has a price.
+        Fill in the price below (or add something from "Add to this quote"), then press
+        <b>Save and update the quote</b>.</p>
     </div>`;
   }
 
@@ -440,8 +438,8 @@ function docsCard(booking, contract, invoices, origin) {
   return `<div class="card">
     <h2>Quote, agreement and invoices</h2>
     <p class="sub" style="margin-top:0">Version ${contract.version}, made ${esc(shortDate(contract.created_at))}.
-      Total <b>${dollars(contract.total)}</b>. Prices are frozen in these documents; if you change
-      the booking below, make a new version.</p>
+      Total <b>${dollars(contract.total)}</b>. To change anything, edit the booking below and press
+      <b>Save and update the quote</b>.</p>
 
     <div class="doc">
       <div class="name"><b>Quote</b> ${pill(qStatus)}
@@ -462,12 +460,7 @@ function docsCard(booking, contract, invoices, origin) {
 
     ${invRows || '<div class="doc"><div class="name sub">No invoices: everything is already paid.</div></div>'}
 
-    <div class="row" style="margin-top:16px">
-      <form method="post" action="/admin/bookings/${booking.id}/generate" class="inline">
-        <button class="btn ghost" type="submit">Make a new version from the booking</button>
-      </form>
-    </div>
-    <p class="sub" style="margin-bottom:0">Client links, if you want to paste one somewhere yourself:
+    <p class="sub" style="margin:16px 0 0">Client links, if you want to paste one somewhere yourself:
       quote <code>${esc(quoteLink)}</code>, agreement <code>${esc(contractLink)}</code>.</p>
   </div>`;
 }
@@ -493,36 +486,94 @@ async function bookingDetail(env, id, who, flash, origin) {
   const cart = new Map();
   for (const line of JSON.parse(booking.cart || '[]')) cart.set(line.slug, line.qty);
   const extras = JSON.parse(booking.extras || '[]');
+  const isTs = (e) => /tablescape/i.test(e.label || '');
+  const tsLine = extras.find(isTs);
+  const otherExtras = extras.filter((e) => !isTs(e));
+  const ts = inquiry ? tablescapeFrom(null, inquiry.message) : { guests: null, setting: null, theme: null };
 
-  // One row per catalog item with a quantity box. Unlisted items are included
-  // and marked, because a bundle can contain one.
-  let lastCategory = null;
-  const itemFields = itemRows.map((it) => {
-    const heading = it.category !== lastCategory
-      ? `<tr><td colspan="3"><h3 style="margin:10px 0 0">${esc(it.category)}</h3></td></tr>` : '';
-    lastCategory = it.category;
-    return `${heading}
-    <tr>
-      <td>${esc(it.name)}${it.listed ? '' : ' <span class="sub">(package only)</span>'}
-        <div class="sub">${dollars(it.unit_price)} each${it.min_qty > 1 ? `, minimum ${it.min_qty}` : ''}${it.delivery_only ? ', delivery only' : ''}</div></td>
-      <td class="num sub hide-sm">${it.total_qty} owned</td>
-      <td class="num"><input class="qty" type="number" name="qty_${esc(it.slug)}" min="0" max="${it.total_qty}"
-             value="${cart.get(it.slug) || 0}" aria-label="${esc(it.name)} quantity"></td>
-    </tr>`;
-  }).join('');
-
-  // Extra lines: what is there plus three blank rows to add more.
-  const extraRows = [...extras, {}, {}, {}].map((e, i) => `
-    <div class="grid" style="grid-template-columns:2fr 1fr">
-      <div><label for="xl${i}">${i === 0 ? 'Description' : '&nbsp;'}</label>
-        <input id="xl${i}" name="extra_label" value="${esc(e.label || '')}" placeholder="${i === 0 ? 'Custom tablescape design' : ''}"></div>
-      <div><label for="xa${i}">${i === 0 ? 'Amount' : '&nbsp;'}</label>
-        <input id="xa${i}" name="extra_amount" inputmode="decimal" value="${e.amount != null ? (e.amount / 100).toFixed(2) : ''}" placeholder="${i === 0 ? '500.00' : ''}"></div>
-    </div>`).join('');
+  // What this booking is: only these sections are shown open.
+  const has = {
+    music: !!booking.music_package || booking.music_price > 0,
+    rentals: cart.size > 0,
+    tablescape: !!tsLine || /tablescape/i.test((inquiry && inquiry.package_type) || ''),
+    extras: otherExtras.length > 0,
+  };
 
   const f = (name, label, value, type = 'text', extra = '') =>
     `<div><label for="${name}">${label}</label>
      <input id="${name}" name="${name}" type="${type}" value="${esc(value == null ? '' : value)}" ${extra}></div>`;
+  const money = (c) => (c ? (c / 100).toFixed(2) : '');
+
+  const itemRow = (it) => `
+    <tr>
+      <td>${esc(it.name)}${it.listed ? '' : ' <span class="sub">(package only)</span>'}
+        <div class="sub">${dollars(it.unit_price)} each${it.min_qty > 1 ? `, minimum ${it.min_qty}` : ''}${it.delivery_only ? ', delivery only' : ''} &middot; ${it.total_qty} owned</div></td>
+      <td class="num"><input class="qty" type="number" name="qty_${esc(it.slug)}" min="0" max="${it.total_qty}"
+             value="${cart.get(it.slug) || 0}" aria-label="${esc(it.name)} quantity"></td>
+    </tr>`;
+  const chosenItems = itemRows.filter((it) => cart.has(it.slug));
+  const otherItems = itemRows.filter((it) => !cart.has(it.slug));
+  const catalogTable = (rows) => {
+    let last = null;
+    return `<div class="scroll"><table><tbody>${rows.map((it) => {
+      const h = it.category !== last ? `<tr><td colspan="2"><h3 style="margin:10px 0 0">${esc(it.category)}</h3></td></tr>` : '';
+      last = it.category;
+      return h + itemRow(it);
+    }).join('')}</tbody></table></div>`;
+  };
+
+  const musicFields = `
+    <div class="grid">
+      <div><label for="music_package">Package</label>
+        <input id="music_package" name="music_package" list="music-packages" value="${esc(booking.music_package || '')}">
+        <datalist id="music-packages">${MUSIC_PACKAGES.map((p) => `<option value="${esc(p.name)}" data-price="${p.price}">`).join('')}</datalist></div>
+      ${f('music_price', 'Price', money(booking.music_price), 'text', 'inputmode="decimal"')}
+    </div>`;
+
+  const deliveryFields = `
+    <div class="grid">
+      <div>
+        <label for="fulfilment">Delivery or pickup</label>
+        <select id="fulfilment" name="fulfilment">
+          <option value="pickup"${booking.fulfilment === 'pickup' ? ' selected' : ''}>They collect and return</option>
+          <option value="delivery"${booking.fulfilment === 'delivery' ? ' selected' : ''}>We deliver and collect</option>
+        </select>
+      </div>
+      <div data-when-delivery>${f('delivery_address', 'Delivery address', booking.delivery_address).replace(/^<div>|<\/div>$/g, '')}</div>
+      <div data-when-delivery>${f('delivery_fee', 'Delivery fee', money(booking.delivery_fee), 'text', 'inputmode="decimal"').replace(/^<div>|<\/div>$/g, '')}</div>
+    </div>
+    <details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Rental times: ${esc(booking.rental_start ? `${prettyMoment(booking.rental_start)} to ${prettyMoment(booking.rental_end)}` : 'the day before at 10am to the day after at 10am')}</summary>
+      <div class="grid">
+        ${f('rental_start', 'Starts', (booking.rental_start || '').slice(0, 16), 'datetime-local')}
+        ${f('rental_end', 'Ends', (booking.rental_end || '').slice(0, 16), 'datetime-local')}
+      </div>
+      <p class="sub">Change only when a venue needs something else. Nashville time.</p>
+    </details>`;
+
+  const tsFields = `
+    ${ts.guests || ts.setting || ts.theme ? `<p class="sub" style="margin:0">${[ts.guests && `${esc(ts.guests)} guests`, ts.setting && esc(ts.setting),
+      ts.theme && (/^https?:\/\//.test(ts.theme) ? `<a href="${esc(ts.theme)}" target="_blank" rel="noopener noreferrer">inspiration</a>` : esc(ts.theme))]
+      .filter(Boolean).join(' &middot; ')}</p>` : ''}
+    <div class="grid" style="grid-template-columns:2fr 1fr">
+      <div><label for="ts_label">Line on the quote</label>
+        <input id="ts_label" name="extra_label" value="${esc(tsLine ? tsLine.label : `Custom tablescape design${ts.guests ? ` for ${ts.guests} guests` : ''}`)}"></div>
+      <div><label for="ts_amount">Design price</label>
+        <input id="ts_amount" name="extra_amount" inputmode="decimal" value="${tsLine ? money(tsLine.amount) : ''}" placeholder="from 500.00"></div>
+    </div>`;
+
+  const extraRow = (e, i) => `
+    <div class="grid" style="grid-template-columns:2fr 1fr">
+      <div><label for="xl${i}">Description</label><input id="xl${i}" name="extra_label" value="${esc(e.label || '')}"></div>
+      <div><label for="xa${i}">Amount</label><input id="xa${i}" name="extra_amount" inputmode="decimal" value="${e.amount != null ? money(e.amount) || '0.00' : ''}"></div>
+    </div>`;
+
+  // Everything this booking does not have yet, behind one fold.
+  const addable = [
+    !has.music && `<h3>Music</h3>${musicFields}`,
+    !has.rentals && `<h3>Rental items</h3>${catalogTable(itemRows)}${deliveryFields}`,
+    !has.tablescape && `<h3>Custom tablescape</h3>${tsFields}`,
+    `<h3>Another line</h3><p class="sub" style="margin:0">A travel charge, a discount (use a minus sign), anything else.</p>${extraRow({}, 99)}`,
+  ].filter(Boolean).join('');
 
   const conflictBox = conflicts.length ? `<div class="${conflicts.some((c) => c.short) ? 'bad' : 'warn'}">
       <strong>Inventory overlap on these dates.</strong>
@@ -532,75 +583,68 @@ async function bookingDetail(env, id, who, flash, origin) {
         <span class="sub">(${esc(c.others.join(', '))})</span></li>`).join('')}</ul>
     </div>` : '';
 
+  const wants = [has.music && 'Music', has.rentals && 'Rentals', has.tablescape && 'Tablescape'].filter(Boolean);
+
   return layout({
     title: booking.client_name, who, flash, active: '/admin/bookings',
     body: `
     <p class="sub" style="margin:0 0 4px"><a href="/admin">Home</a> / ${bookingRef(booking.id)}</p>
     <h1>${esc(booking.client_name)}</h1>
-    <p class="sub">${esc(booking.client_email || 'no email')} &middot; ${esc(prettyDate(booking.event_date) || 'no date set')} &middot; ${pill(booking.status)}
-      ${booking.source === 'website' ? ' &middot; from the website' : ''}</p>
+    <p class="sub">${esc(prettyDate(booking.event_date) || 'No date set')} &middot; ${pill(booking.status)}
+      ${wants.length ? ' &middot; ' + wants.join(' + ') : ''}</p>
 
-    ${booking.status === 'new' ? `<div class="warn"><strong>Drafted automatically.</strong>
-      Check the prices and details, change anything that needs it, then send the quote.
-      Sending or saving marks it reviewed.</div>` : ''}
+    ${booking.status === 'new' ? `<div class="warn"><strong>Drafted automatically from their inquiry.</strong>
+      Check it over, then send the quote.</div>` : ''}
     ${conflictBox}
 
     ${docsCard(booking, contract, invoices, origin)}
 
-    ${inquiry ? `<details class="card"><summary style="cursor:pointer"><b>What they wrote</b> <span class="sub">(website inquiry, ${esc(shortDate(inquiry.received_at))})</span></summary>
+    ${inquiry ? `<details class="card"><summary style="cursor:pointer"><b>What they wrote</b> <span class="sub">(${esc(shortDate(inquiry.received_at))})</span></summary>
       <table style="margin-top:12px">
-        ${[['Wants', inquiry.package_type], ['Music', inquiry.music_package], ['Rentals', inquiry.rental_items],
-           ['Delivery', inquiry.rental_delivery], ['Delivery address', inquiry.delivery_address],
-           ['Venue', inquiry.venue_address], ['Estimated', inquiry.estimated_total],
+        ${[['Wants', inquiry.package_type], ['Music', real(inquiry.music_package)], ['Rentals', real(inquiry.rental_items)],
+           ['Delivery', real(inquiry.rental_delivery)], ['Delivery address', real(inquiry.delivery_address)],
+           ['Venue', real(inquiry.venue_address)], ['Estimated', inquiry.estimated_total],
            ['Heard about us', inquiry.heard_from], ['Message', inquiry.message]]
           .filter(([, v]) => v).map(([k, v]) => `<tr><td class="sub" style="width:1%;white-space:nowrap">${k}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join('')}
       </table></details>` : ''}
 
     <form method="post" action="/admin/bookings/${booking.id}">
       <div class="card">
-        <h2>The booking</h2>
+        <h2>Client and event</h2>
         <div class="grid">
-          ${f('client_name', 'Client name', booking.client_name)}
-          ${f('client_email', 'Client email', booking.client_email, 'email')}
+          ${f('client_name', 'Name', booking.client_name)}
+          ${f('client_email', 'Email', booking.client_email, 'email')}
           ${f('client_phone', 'Phone', booking.client_phone, 'tel')}
           ${f('event_date', 'Event date', booking.event_date, 'date')}
           ${f('venue_name', 'Venue name', booking.venue_name)}
           ${f('venue_address', 'Venue address', booking.venue_address)}
         </div>
+      </div>
 
-        <h3 style="margin-top:24px">Music</h3>
-        <div class="grid">
-          ${f('music_package', 'Music package', booking.music_package)}
-          ${f('music_price', 'Music price', (booking.music_price / 100).toFixed(2), 'text', 'inputmode="decimal"')}
-        </div>
+      ${has.music ? `<div class="card"><h2>Music</h2>${musicFields}</div>` : ''}
 
-        <h3 style="margin-top:24px">Other lines</h3>
-        <p class="sub" style="margin:0">Anything that is not a rental item or the music package: a tablescape
-          design fee, a travel charge, a discount (use a minus sign). Leave a row blank to remove it.</p>
-        ${extraRows}
+      ${has.rentals ? `<div class="card"><h2>Rentals</h2>
+        ${catalogTable(chosenItems)}
+        <p class="sub">Packages and volume discounts are applied automatically, at the cheapest combination. Set a quantity to 0 to remove an item.</p>
+        ${deliveryFields}
+        <details style="margin-top:14px"><summary class="btn small ghost">Add more rental items</summary>
+          ${catalogTable(otherItems)}
+        </details>
+      </div>` : ''}
 
-        <h3 style="margin-top:24px">Rentals</h3>
-        <div class="grid">
-          <div>
-            <label for="fulfilment">Delivery or pickup</label>
-            <select id="fulfilment" name="fulfilment">
-              <option value="pickup"${booking.fulfilment === 'pickup' ? ' selected' : ''}>Client collects and returns</option>
-              <option value="delivery"${booking.fulfilment === 'delivery' ? ' selected' : ''}>We deliver and collect</option>
-            </select>
-          </div>
-          ${f('delivery_address', 'Delivery address', booking.delivery_address)}
-          ${f('delivery_fee', 'Delivery fee', (booking.delivery_fee / 100).toFixed(2), 'text', 'inputmode="decimal"')}
-        </div>
-        <p class="sub" style="margin-top:12px">The rental window defaults to the day before the event at 10am
-          until the day after at 10am. Change it only when a venue needs something else (Nashville time).</p>
-        <div class="grid">
-          ${f('rental_start', 'Rental starts', (booking.rental_start || '').slice(0, 16), 'datetime-local')}
-          ${f('rental_end', 'Rental ends', (booking.rental_end || '').slice(0, 16), 'datetime-local')}
-        </div>
-        <div class="scroll" style="margin-top:10px"><table><tbody>${itemFields}</tbody></table></div>
-        <p class="sub">Packages and volume discounts are worked out automatically, always at the cheapest combination.</p>
+      ${has.tablescape ? `<div class="card"><h2>Custom tablescape</h2>${tsFields}</div>` : ''}
 
-        <h3 style="margin-top:24px">Status and notes</h3>
+      ${has.extras ? `<div class="card"><h2>Other lines</h2>
+        <p class="sub" style="margin:0">Clear a description to remove its line.</p>
+        ${otherExtras.map(extraRow).join('')}</div>` : ''}
+
+      <details class="card"><summary style="cursor:pointer"><b>Add to this quote</b>
+        <span class="sub">${[!has.music && 'music', !has.rentals && 'rentals', !has.tablescape && 'a tablescape', 'another line'].filter(Boolean).join(', ')}</span></summary>
+        ${addable}
+      </details>
+
+      <details class="card"${booking.notes && booking.status !== 'new' ? '' : ''}><summary style="cursor:pointer"><b>Status and notes</b>
+        <span class="sub">${esc({ new: 'new, not reviewed', draft: 'in progress', confirmed: 'confirmed', cancelled: 'cancelled' }[booking.status] || booking.status)}</span></summary>
         <div class="grid">
           <div>
             <label for="status">Booking status</label>
@@ -613,13 +657,30 @@ async function bookingDetail(env, id, who, flash, origin) {
         <label for="notes">Internal notes</label>
         <textarea id="notes" name="notes" rows="4">${esc(booking.notes || '')}</textarea>
         <p class="sub">Never shown to the client.</p>
-      </div>
+      </details>
 
       <div class="row" style="margin-bottom:26px">
-        <button class="btn" type="submit" name="then" value="save">Save</button>
-        <button class="btn ghost" type="submit" name="then" value="generate">Save and make a new version</button>
+        <button class="btn" type="submit" name="then" value="generate">Save and update the quote</button>
+        <button class="btn ghost" type="submit" name="then" value="save">Save only</button>
       </div>
-    </form>`,
+    </form>
+    <script>
+      // Show the delivery fields only for a delivery, and fill a music price
+      // when a known package is picked. The page works without this.
+      (function () {
+        document.querySelectorAll('#fulfilment').forEach(function (sel) {
+          function sync() {
+            document.querySelectorAll('[data-when-delivery]').forEach(function (el) { el.hidden = sel.value !== 'delivery'; });
+          }
+          sel.addEventListener('change', sync); sync();
+        });
+        var pkg = document.getElementById('music_package'), price = document.getElementById('music_price');
+        if (pkg && price) pkg.addEventListener('change', function () {
+          var o = document.querySelector('#music-packages option[value="' + pkg.value.replace(/"/g, '') + '"]');
+          if (o) price.value = (Number(o.dataset.price) / 100).toFixed(2);
+        });
+      })();
+    </script>`,
   });
 }
 
@@ -737,29 +798,18 @@ async function saveInventory(env, body) {
 async function createBooking(env, body) {
   const db = env.augustine_inquiries;
   const inquiryId = int(body.get('inquiry_id'), 0);
-  const i = inquiryId ? await db.prepare('SELECT * FROM inquiries WHERE id = ?').bind(inquiryId).first() : null;
-
-  // An older inquiry's rental_items is prose for a human. Nothing is parsed back
-  // out of it; it is copied into the notes and Becca sets the quantities.
+  if (inquiryId) {
+    // Filled from the inquiry the same way a new one is drafted, documents included.
+    const id = await bookingFromOlderInquiry(db, inquiryId);
+    if (!id) return notFound('inquiry');
+    return redirect(`/admin/bookings/${id}`, 'Booking made from their inquiry. Check it over, then send the quote.');
+  }
   const now = nowIso();
   const res = await db.prepare(`
-    INSERT INTO bookings (created_at, updated_at, inquiry_id, client_name, client_email,
-                          event_date, venue_address, fulfilment, music_package, cart, extras,
-                          status, source, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', 'draft', ?, ?)`)
-    .bind(
-      now, now, i ? i.id : null, i ? fullName(i) : 'New client', i ? (i.email || '') : '',
-      i && /^\d{4}-\d{2}-\d{2}$/.test(i.event_date || '') ? i.event_date : null,
-      i ? i.venue_address : null,
-      i && /deliver/i.test(i.rental_delivery || '') ? 'delivery' : 'pickup',
-      i ? i.music_package : null,
-      i ? 'website' : 'manual',
-      i ? `Made from inquiry ${i.id}.\nThey asked for:\n${i.rental_items || 'nothing listed'}` : null,
-    )
-    .run();
-
+    INSERT INTO bookings (created_at, updated_at, client_name, client_email, cart, extras, status, source)
+    VALUES (?, ?, 'New client', '', '[]', '[]', 'draft', 'manual')`).bind(now, now).run();
   return redirect(`/admin/bookings/${res.meta.last_row_id}`,
-    'Booking started. Fill in what they want, then save and make the documents.');
+    'Booking started. Fill in the client, then add what they want from "Add to this quote".');
 }
 
 async function updateBooking(env, id, body) {
@@ -782,7 +832,9 @@ async function updateBooking(env, id, body) {
   const extras = [];
   labels.forEach((l, i) => {
     const label = String(l || '').trim().slice(0, 120);
-    if (!label) return;
+    // A line needs both a description and an amount. A tablescape row whose
+    // price is not set yet stays off the quote rather than showing $0.
+    if (!label || String(amounts[i] == null ? '' : amounts[i]).trim() === '') return;
     extras.push({ label, amount: centsFromDollars(amounts[i], { allowNegative: true }) });
   });
 
@@ -828,11 +880,12 @@ async function updateBooking(env, id, body) {
 
 async function generate(env, bookingId) {
   try {
-    const { version, snapshot } = await generateVersion(env.augustine_inquiries, bookingId);
+    const { version, snapshot, unchanged } = await generateVersion(env.augustine_inquiries, bookingId);
     await env.augustine_inquiries.prepare("UPDATE bookings SET status = 'draft' WHERE id = ? AND status = 'new'")
       .bind(bookingId).run();
-    return redirect(`/admin/bookings/${bookingId}`,
-      `Version ${version} made at ${dollars(snapshot.money.total)}. Earlier unsent documents are marked void.`);
+    return redirect(`/admin/bookings/${bookingId}`, unchanged
+      ? `Saved. Nothing on the quote changed, so the documents and links stay as they are (${dollars(snapshot.money.total)}).`
+      : `Saved. The quote is updated to ${dollars(snapshot.money.total)}${version > 1 ? '; the previous version and any unsent links are replaced' : ''}.`);
   } catch (err) {
     return redirect(`/admin/bookings/${bookingId}`, (err && err.message) || 'Could not make the documents.');
   }
