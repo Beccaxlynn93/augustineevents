@@ -350,7 +350,7 @@ h1, h2, h3, h4, .display, .h2, .h3, [class*="price"], .aside-list, .band-line { 
 
 .details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .detail-item { padding: clamp(28px, 3vw, 40px); }
-.detail-item h4 { font-size: 1.55rem; font-weight: 500; margin-bottom: 10px; }
+.detail-item h3, .detail-item h4 { font-size: 1.55rem; font-weight: 500; margin-bottom: 10px; }
 .detail-item p { color: var(--muted); }
 
 /* A card's illustration sits in its top corner (.has-art on the card), clear of the heading. */
