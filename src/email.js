@@ -134,7 +134,7 @@ export function buildEmail(row, extras = {}) {
       if (drive.miles != null) {
         const over = drive.minutes > DELIVERY_LIMIT_MIN;
         rows.push(['Drive from home', `${drive.miles} miles, about ${drive.minutes} min without traffic` +
-          (over ? ` (outside the ${DELIVERY_LIMIT_MIN}-minute delivery area)` : '')]);
+          (over ? ` (past ${DELIVERY_LIMIT_MIN} minutes: quote the extra delivery fee)` : '')]);
       } else {
         rows.push(['Drive from home', 'Could not look up the address']);
       }
@@ -144,7 +144,7 @@ export function buildEmail(row, extras = {}) {
     if (!r.rows.length) rows.push(['Items', 'None selected']);
     sections.push({ title: 'Event rentals', rows, items: r.rows,
       subtotal: r.subtotal || (r.rows.length ? null : '$0.00'),
-      subNote: delivery === 'Delivery' ? 'Plus delivery, based on mileage' : null });
+      subNote: delivery === 'Delivery' ? 'Plus delivery: $30 within 30 minutes, farther quoted' : null });
   }
 
   const totalMoney = total ? money(total) : null;
