@@ -307,6 +307,20 @@ test('the contract is marked noindex', () => {
   assert.match(renderSnapshot(buildSnapshot(booking(), catalog)), /noindex/);
 });
 
+test('photos are opt-out, the venue may be named, the client is not', () => {
+  const c = buildSnapshot(booking(), catalog).terms.find((t) => /social media/.test(t.heading));
+  assert.match(c.body, /advertising/);
+  assert.match(c.body, /name and tag the venue/);
+  assert.match(c.body, /We will not name you/);
+  assert.match(c.body, /To opt out, email us at raugustinemusic@gmail\.com before the event/);
+});
+
+test('the wording is frozen in the snapshot, not read from the current code', () => {
+  const s = JSON.parse(JSON.stringify(buildSnapshot(booking(), catalog)));
+  s.terms[0].body = 'Wording as it stood when this was signed.';
+  assert.match(renderSnapshot(s), /Wording as it stood when this was signed\./);
+});
+
 // --- the policy gate -------------------------------------------------------
 
 test('unconfirmed policy is visible on the page, not silent', () => {
