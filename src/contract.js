@@ -152,13 +152,14 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
     ? { start: booking.rental_start, end: booking.rental_end }
     : defaultWindow(booking.event_date, policy.rental_period_hours);
 
+  const hasTablescape = extras.some((e) => /tablescape/i.test(e.label));
+
   // One due date per booking. When it has already gone by (a late booking), the
   // date is left empty and the balance is due on signing instead.
-  const balanceDays = balanceDaysBefore(hasMusic, policy);
+  const balanceDays = balanceDaysBefore({ music: hasMusic, tablescape: hasTablescape }, policy);
   const dueDate = balanceDueDate(booking.event_date, balanceDays);
   const balanceDueOn = dueDate && dueDate > new Date().toISOString().slice(0, 10) ? dueDate : null;
 
-  const hasTablescape = extras.some((e) => /tablescape/i.test(e.label));
   const deposit = depositFor({ total, music: musicPrice, otherService: hasRental || hasTablescape }, policy);
 
   return {

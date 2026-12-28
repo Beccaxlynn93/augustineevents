@@ -36,10 +36,11 @@ export const POLICY = {
   deposit_percent: 50,
 
   // The balance falls due this many days before the event (Justin, 2026-12-28).
-  // Rentals and tablescapes. A booking with music in it uses music's figure for
-  // the whole balance, so there is one due date and one balance invoice.
+  // Rentals on their own: 7. Music and custom tablescapes: 30, because the date is
+  // held or things are ordered well ahead. A booking that includes either uses 30
+  // for the whole balance, so there is one due date and one balance invoice.
   balance_due_days_before: 7,
-  music_balance_due_days_before: 30,
+  early_balance_due_days_before: 30,
 
   // Deposits are never refunded when the client cancels. From
   // `no_refund_days_before` days before the event onwards, nothing paid is
@@ -105,8 +106,8 @@ export function depositFor({ total, music = 0, otherService = true }, policy = P
 }
 
 /** How many days before the event the balance is due, given what is booked. */
-export function balanceDaysBefore(hasMusic, policy = POLICY) {
-  return hasMusic ? policy.music_balance_due_days_before : policy.balance_due_days_before;
+export function balanceDaysBefore({ music, tablescape }, policy = POLICY) {
+  return music || tablescape ? policy.early_balance_due_days_before : policy.balance_due_days_before;
 }
 
 /**
