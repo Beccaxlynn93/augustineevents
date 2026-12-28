@@ -8,8 +8,7 @@
  * CONFIRMED IS FALSE UNTIL THE OWNERS SAY OTHERWISE.
  *
  * Agreed by Justin on 2026-12-28: the deposits, that deposits are non-refundable,
- * the balance date, and no refund of any payment in
- * the last 30 days. Everything marked PLACEHOLDER
+ * the balance dates, and no refund of any payment in the last 30 days. Everything marked PLACEHOLDER
  * below is still conventional for this market rather than agreed. While
  * `confirmed` is false:
  *
@@ -37,7 +36,10 @@ export const POLICY = {
   deposit_percent: 50,
 
   // The balance falls due this many days before the event (Justin, 2026-12-28).
+  // Rentals and tablescapes. A booking with music in it uses music's figure for
+  // the whole balance, so there is one due date and one balance invoice.
   balance_due_days_before: 7,
+  music_balance_due_days_before: 30,
 
   // Deposits are never refunded when the client cancels. From
   // `no_refund_days_before` days before the event onwards, nothing paid is
@@ -102,16 +104,20 @@ export function depositFor({ total, music = 0, otherService = true }, policy = P
   return Math.min(total, flat + Math.round((rest * policy.deposit_percent) / 100));
 }
 
+/** How many days before the event the balance is due, given what is booked. */
+export function balanceDaysBefore(hasMusic, policy = POLICY) {
+  return hasMusic ? policy.music_balance_due_days_before : policy.balance_due_days_before;
+}
+
 /**
- * The date the balance falls due: `balance_due_days_before` days ahead of the
- * event. Returns null when the event date is unknown or unparseable, and the
+ * The date the balance falls due: `days` days ahead of the event. Returns null when the event date is unknown or unparseable, and the
  * contract then states the rule in words instead of a date.
  */
-export function balanceDueDate(eventDate, policy = POLICY) {
+export function balanceDueDate(eventDate, days = POLICY.balance_due_days_before) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate || '')) return null;
   const [y, m, d] = eventDate.split('-').map(Number);
   // UTC throughout: this is a calendar day, and local time would shift it.
   const due = new Date(Date.UTC(y, m - 1, d));
-  due.setUTCDate(due.getUTCDate() - policy.balance_due_days_before);
+  due.setUTCDate(due.getUTCDate() - days);
   return due.toISOString().slice(0, 10);
 }

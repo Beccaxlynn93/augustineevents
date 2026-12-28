@@ -25,7 +25,7 @@
  */
 
 import { resolveCart, describeQuote } from '../js/pricing.js';
-import { POLICY, depositFor, balanceDueDate } from './policy.js';
+import { POLICY, depositFor, balanceDaysBefore, balanceDueDate } from './policy.js';
 
 /**
  * Money for a contract: $1,675.00, not $1,675 and not $1675.00.
@@ -152,6 +152,12 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
     ? { start: booking.rental_start, end: booking.rental_end }
     : defaultWindow(booking.event_date, policy.rental_period_hours);
 
+  // One due date per booking. When it has already gone by (a late booking), the
+  // date is left empty and the balance is due on signing instead.
+  const balanceDays = balanceDaysBefore(hasMusic, policy);
+  const dueDate = balanceDueDate(booking.event_date, balanceDays);
+  const balanceDueOn = dueDate && dueDate > new Date().toISOString().slice(0, 10) ? dueDate : null;
+
   const hasTablescape = extras.some((e) => /tablescape/i.test(e.label));
   const deposit = depositFor({ total, music: musicPrice, otherService: hasRental || hasTablescape }, policy);
 
@@ -214,7 +220,7 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
       total,
       deposit,
       balance: total - deposit,
-      balance_due_on: balanceDueDate(booking.event_date, policy),
+      balance_due_on: balanceDueOn,
     },
 
     // Frozen so the agreement keeps the terms in force on the day it was sent,
@@ -222,7 +228,7 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
     policy: {
       confirmed: policy.confirmed,
       deposit_percent: policy.deposit_percent,
-      balance_due_days_before: policy.balance_due_days_before,
+      balance_due_days_before: balanceDays,
       deposit_refundable: policy.deposit_refundable,
       no_refund_days_before: policy.no_refund_days_before,
       late_fee_percent_per_day: policy.late_fee_percent_per_day,
@@ -289,10 +295,18 @@ export function clauses(s) {
     ? `${p.cancellation.map((c) => `${c.refund_percent}% of the deposit is refunded if you cancel ${c.label}.`).join(' ')} Amounts already paid towards the balance are refunded in full on any cancellation.`
     : `The deposit is non-refundable. If you cancel more than ${p.no_refund_days_before} days before the event, anything you have already paid towards the balance is refunded in full. If you cancel ${p.no_refund_days_before} days or fewer before the event, nothing you have paid is refunded.`;
 
+  // An event date with no due date means the due date had passed when this was
+  // drawn up.
+  const balanceWhen = s.money.balance_due_on
+    ? `is due ${p.balance_due_days_before} days before the event, which is ${prettyDate(s.money.balance_due_on)}`
+    : s.event.date
+      ? `is also due when you sign, because the event is ${p.balance_due_days_before} days away or less`
+      : `is due ${p.balance_due_days_before} days before the event`;
+
   out.push(
     {
       heading: 'Charges and payment',
-      body: `The total for this booking is ${dollars(s.money.total)}. A deposit of ${dollars(s.money.deposit)} is due when you sign this agreement, and it holds the date for you. The balance of ${dollars(s.money.balance)} is due ${p.balance_due_days_before} days before the event${s.money.balance_due_on ? `, which is ${prettyDate(s.money.balance_due_on)}` : ''}. The deposit is credited against the total and is not an additional charge.`,
+      body: `The total for this booking is ${dollars(s.money.total)}. A deposit of ${dollars(s.money.deposit)} is due when you sign this agreement, and it holds the date for you. The balance of ${dollars(s.money.balance)} ${balanceWhen}. The deposit is credited against the total and is not an additional charge.`,
     },
     {
       heading: 'Cancellation and refunds',
@@ -797,7 +811,7 @@ export function renderQuote(snapshot, opts = {}) {
 export function renderInvoice(inv, snapshot, opts = {}) {
   const s = snapshot;
   const label = inv.kind === 'deposit' ? 'Deposit to hold the date' : 'Balance';
-  const due = inv.kind === 'deposit' && !inv.due_on ? 'On signing the agreement' : prettyDate(inv.due_on) || 'Before the event';
+  const due = !inv.due_on && (inv.kind === 'deposit' || s.event.date) ? 'On signing the agreement' : prettyDate(inv.due_on) || 'Before the event';
   const methods = (s.policy && s.policy.payment_methods) || [];
   const paid = inv.status === 'paid';
 

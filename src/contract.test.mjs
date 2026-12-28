@@ -147,6 +147,25 @@ test('the balance falls due the agreed number of days before the event', () => {
   assert.equal(s.money.balance_due_on, '2027-06-05');
 });
 
+test('music makes the balance due 30 days before, for the whole booking', () => {
+  const pay = (s) => clauses(s).find((c) => c.heading === 'Charges and payment').body;
+  const music = { music_price: 110000, music_package: 'Silver, Duo' };
+  for (const over of [{ cart: [], ...music }, music]) {
+    const s = buildSnapshot(booking(over), catalog);
+    assert.equal(s.money.balance_due_on, '2027-05-13');
+    assert.match(pay(s), /due 30 days before the event, which is May 13, 2027/);
+  }
+  const t = buildSnapshot(booking({ cart: [], extras: [{ label: 'Custom tablescape design', amount: 50000 }] }), catalog);
+  assert.equal(t.money.balance_due_on, '2027-06-05');
+});
+
+test('a late booking owes the balance on signing, never on a past date', () => {
+  const soon = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+  const s = buildSnapshot(booking({ event_date: soon, cart: [], music_price: 55000, music_package: 'Bronze, Solo' }), catalog);
+  assert.equal(s.money.balance_due_on, null);
+  assert.match(clauses(s).find((c) => c.heading === 'Charges and payment').body, /also due when you sign, because the event is 30 days away or less/);
+});
+
 test('a booking with no event date still produces a contract', () => {
   const s = buildSnapshot(booking({ event_date: null }), catalog);
   assert.equal(s.money.balance_due_on, null);
