@@ -73,7 +73,7 @@ tests on the Mac (same `git archive` pattern). Run them for any change to `src/`
 - Italiana for headings, Jost for body text. Prices, totals and phone numbers always in Jost.
 - No italic `<em>` in headings.
 - No em or en dashes in client-facing copy.
-- Plain, warm wording, never stock wedding phrases. Never name a wedding couple.
+- Plain, warm wording, never stock wedding phrases. Name a wedding couple only if their signed agreement has the photo and social media section and they have not opted out (Justin, 2026-12-28); otherwise never.
 - Alt text on every image.
 - **Always ADA compliant (Justin, 2026-12-18):** every change must meet WCAG 2.1 AA. Text contrast at least 4.5:1 (3:1 for large text, measured over photos too), real labels and `autocomplete` on form fields, visible keyboard focus, headings in order, touch targets at least 24px, pause controls on moving media, status messages announced. Run axe-core on changed pages before pushing. New pages link `accessibility.html` in the footer.
 
@@ -996,7 +996,7 @@ Also avoid: "link in bio", cliché wedding-industry phrasing, and any claim abou
 
 **Images.** Always include meaningful `alt` text describing the item, not the filename. Keep `loading="lazy"` on catalog images. New photos must be resized to 1400px max width and saved as WebP before committing. Never commit a multi-megabyte image.
 
-**Privacy.** Never name a wedding couple on the site. Credit photographers where relevant.
+**Privacy.** Name a wedding couple only if their signed agreement has the photo and social media section and they have not opted out (Justin, 2026-12-28). Never name anyone else's wedding, past couples included. Credit photographers where relevant.
 
 **Accessibility.** Keep alt text on every image, maintain heading order, preserve the existing focus and hover states.
 

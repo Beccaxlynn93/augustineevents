@@ -347,9 +347,9 @@ export function clauses(s) {
       body: 'If weather, illness, venue closure, accident or another event genuinely outside our control stops us performing, we will tell you as soon as we know, and we will either reschedule with you or refund everything you have paid for the part we cannot deliver. We will not owe anything beyond that refund.',
     },
     {
-      // Opt-out (Justin, 2026-12-28). Clients are still never named.
+      // Opt-out, and clients may be named (Justin, 2026-12-28).
       heading: 'Photos, video and social media',
-      body: `We may photograph and film our work and moments from your event, and use those photos and videos on our website, on social media and in our advertising. You agree to this, including where you appear in them, unless you opt out. We may name and tag the venue and the other vendors. We will not name you, and we will ask any guest before we feature them up close. To opt out, email us at ${s.business.email} before the event and we will not share anything from your day. If you change your mind after the event, tell us and we will not use your photos or videos in anything new.`,
+      body: `We may photograph and film our work and moments from your event, and use those photos and videos on our website, on social media and in our advertising. You agree to this, including where you appear in them, unless you opt out. We may name and tag you, the venue and the other vendors. We will ask any guest before we feature them up close. To opt out, email us at ${s.business.email} before the event and we will not share anything from your day. You can also ask us to leave out only your names. If you change your mind after the event, tell us and we will not use your names, photos or videos in anything new.`,
     },
     {
       heading: 'The whole agreement',

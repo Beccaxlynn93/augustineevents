@@ -307,11 +307,11 @@ test('the contract is marked noindex', () => {
   assert.match(renderSnapshot(buildSnapshot(booking(), catalog)), /noindex/);
 });
 
-test('photos are opt-out, the venue may be named, the client is not', () => {
+test('photos are opt-out, and the client and venue may be named', () => {
   const c = buildSnapshot(booking(), catalog).terms.find((t) => /social media/.test(t.heading));
   assert.match(c.body, /advertising/);
-  assert.match(c.body, /name and tag the venue/);
-  assert.match(c.body, /We will not name you/);
+  assert.match(c.body, /name and tag you, the venue and the other vendors/);
+  assert.match(c.body, /leave out only your names/);
   assert.match(c.body, /To opt out, email us at raugustinemusic@gmail\.com before the event/);
 });
 
