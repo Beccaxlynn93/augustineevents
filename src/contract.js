@@ -287,7 +287,7 @@ export function clauses(s) {
   // must keep saying what they said.
   const refunds = p.cancellation
     ? `${p.cancellation.map((c) => `${c.refund_percent}% of the deposit is refunded if you cancel ${c.label}.`).join(' ')} Amounts already paid towards the balance are refunded in full on any cancellation.`
-    : `The deposit is non-refundable. If you cancel ${p.no_refund_days_before} days or more before the event, anything you have already paid towards the balance is refunded in full. If you cancel fewer than ${p.no_refund_days_before} days before the event, nothing you have paid is refunded.`;
+    : `The deposit is non-refundable. If you cancel more than ${p.no_refund_days_before} days before the event, anything you have already paid towards the balance is refunded in full. If you cancel ${p.no_refund_days_before} days or fewer before the event, nothing you have paid is refunded.`;
 
   out.push(
     {

@@ -8,7 +8,8 @@
  * CONFIRMED IS FALSE UNTIL THE OWNERS SAY OTHERWISE.
  *
  * Agreed by Justin on 2026-12-28: the deposits, that deposits are non-refundable,
- * the balance date, and no refund in the last week. Everything marked PLACEHOLDER
+ * the balance date, and no refund of any payment in
+ * the last 30 days. Everything marked PLACEHOLDER
  * below is still conventional for this market rather than agreed. While
  * `confirmed` is false:
  *
@@ -38,11 +39,11 @@ export const POLICY = {
   // The balance falls due this many days before the event (Justin, 2026-12-28).
   balance_due_days_before: 7,
 
-  // Deposits are never refunded when the client cancels. Fewer than
-  // `no_refund_days_before` days before the event, nothing paid is refunded
-  // (Justin, 2026-12-28).
+  // Deposits are never refunded when the client cancels. From
+  // `no_refund_days_before` days before the event onwards, nothing paid is
+  // refunded (Justin, 2026-12-28).
   deposit_refundable: false,
-  no_refund_days_before: 7,
+  no_refund_days_before: 30,
 
   // PLACEHOLDER. The standard window. Stated in the contract, overridable per booking, because
   // the agreement must say what was actually agreed.

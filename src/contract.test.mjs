@@ -171,11 +171,11 @@ test('deposits: $200 for music, half of rentals and tablescapes', () => {
   assert.equal(dep({ cart: [], music_price: 15000, music_package: 'Short set' }), 15000, 'never more than the total');
 });
 
-test('the cancellation clause: deposit kept, nothing back in the last week', () => {
+test('the cancellation clause: deposit kept, nothing back in the last 30 days', () => {
   const text = (s) => clauses(s).find((c) => c.heading === 'Cancellation and refunds').body;
   const s = buildSnapshot(booking(), catalog);
   assert.match(text(s), /deposit is non-refundable/);
-  assert.match(text(s), /fewer than 7 days before the event, nothing you have paid is refunded/);
+  assert.match(text(s), /cancel 30 days or fewer before the event, nothing you have paid is refunded/);
   assert.match(text(s), /If we have to cancel .* refunded in full/);
   // An agreement frozen under the old scale still reads the old way.
   const old = { ...s, policy: { ...s.policy, cancellation: [{ days_before: 60, refund_percent: 100, label: '60 days or more before the event' }] } };
