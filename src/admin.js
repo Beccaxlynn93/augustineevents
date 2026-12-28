@@ -223,7 +223,7 @@ function layout({ title, who, flash, body, active }) {
   ${flash ? `<div class="flash" role="status">${esc(flash)}</div>` : ''}
   ${POLICY.confirmed ? '' : `<div class="warn">
     <strong>Contract terms are not confirmed yet.</strong>
-    The deposit, balance timing, cancellation refunds and payment details are
+    The late return fee, rental window, music timings and payment details are
     placeholders. Quotes can be sent; agreements and invoices stay drafts until
     those terms are agreed.
   </div>`}
@@ -407,7 +407,7 @@ function docsCard(booking, contract, invoices, origin) {
   }
 
   const confirmed = POLICY.confirmed;
-  const blocked = 'Waiting on the deposit and cancellation terms';
+  const blocked = 'Waiting on the last contract terms';
   const qStatus = contract.status === 'void' ? 'void' : contract.quote_viewed_at ? 'viewed' : contract.quote_sent_at ? 'sent' : 'draft';
 
   const invRows = invoices.map((v) => `
@@ -901,7 +901,7 @@ async function send(env, kind, id, origin) {
   const now = nowIso();
 
   if ((kind === 'contract' || kind === 'invoice') && !POLICY.confirmed) {
-    return html(`<p>Not sent. The deposit and cancellation terms are still placeholders.</p>
+    return html(`<p>Not sent. Some contract terms are still placeholders.</p>
       <p><a href="/admin">Back</a></p>`, 409);
   }
 

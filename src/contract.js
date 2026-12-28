@@ -152,7 +152,8 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
     ? { start: booking.rental_start, end: booking.rental_end }
     : defaultWindow(booking.event_date, policy.rental_period_hours);
 
-  const deposit = depositFor(total, policy);
+  const hasTablescape = extras.some((e) => /tablescape/i.test(e.label));
+  const deposit = depositFor({ total, music: musicPrice, otherService: hasRental || hasTablescape }, policy);
 
   return {
     // Version of the snapshot format itself. Format 2 (2026-12-06) adds extras,
@@ -222,7 +223,8 @@ export function buildSnapshot(booking, catalog, policy = POLICY) {
       confirmed: policy.confirmed,
       deposit_percent: policy.deposit_percent,
       balance_due_days_before: policy.balance_due_days_before,
-      cancellation: policy.cancellation,
+      deposit_refundable: policy.deposit_refundable,
+      no_refund_days_before: policy.no_refund_days_before,
       late_fee_percent_per_day: policy.late_fee_percent_per_day,
       governing_state: policy.governing_state,
       order_minimum: policy.order_minimum,
@@ -281,9 +283,11 @@ export function clauses(s) {
     });
   }
 
+  // Snapshots frozen before 2026-12-28 carry a sliding refund scale instead, and
+  // must keep saying what they said.
   const refunds = p.cancellation
-    .map((c) => `${c.refund_percent}% of the deposit is refunded if you cancel ${c.label}.`)
-    .join(' ');
+    ? `${p.cancellation.map((c) => `${c.refund_percent}% of the deposit is refunded if you cancel ${c.label}.`).join(' ')} Amounts already paid towards the balance are refunded in full on any cancellation.`
+    : `The deposit is non-refundable. If you cancel ${p.no_refund_days_before} days or more before the event, anything you have already paid towards the balance is refunded in full. If you cancel fewer than ${p.no_refund_days_before} days before the event, nothing you have paid is refunded.`;
 
   out.push(
     {
@@ -292,7 +296,7 @@ export function clauses(s) {
     },
     {
       heading: 'Cancellation and refunds',
-      body: `${refunds} Amounts already paid towards the balance are refunded in full on any cancellation. If we have to cancel for any reason within our control, everything you have paid is refunded in full.`,
+      body: `${refunds} If we have to cancel for any reason within our control, everything you have paid is refunded in full.`,
     },
   );
 
@@ -729,9 +733,9 @@ export function renderSnapshot(snapshot, opts = {}) {
     s, docTitle: title, ref, status, actions: opts.actions,
     body: `
     ${unconfirmed ? `<div class="banner no-print">
-      <strong>Draft terms, not for sending.</strong> The deposit and cancellation
-      figures below are placeholders. They have not been agreed by the owners, and
-      this agreement cannot be sent or signed until they are.
+      <strong>Draft terms, not for sending.</strong> Some terms below, such as the
+      late return fee, are placeholders. They have not been agreed by the owners,
+      and this agreement cannot be sent or signed until they are.
     </div>` : ''}
     ${stamps(status)}
     ${factsTable(s, ref)}

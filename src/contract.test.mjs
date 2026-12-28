@@ -144,7 +144,7 @@ test('money stays in integer cents all the way to the page', () => {
 test('the balance falls due the agreed number of days before the event', () => {
   const s = buildSnapshot(booking(), catalog);
   assert.equal(s.money.balance_due_on, balanceDueDate('2027-06-12'));
-  assert.equal(s.money.balance_due_on, '2027-05-29');
+  assert.equal(s.money.balance_due_on, '2027-06-05');
 });
 
 test('a booking with no event date still produces a contract', () => {
@@ -153,8 +153,34 @@ test('a booking with no event date still produces a contract', () => {
   assert.equal(s.rental_window.start, null);
   // The clause has to state the rule in words when it cannot state a date.
   const pay = clauses(s).find((c) => c.heading === 'Charges and payment');
-  assert.match(pay.body, /14 days before the event/);
+  assert.match(pay.body, /7 days before the event/);
   assert.doesNotMatch(pay.body, /which is\s*\./);
+});
+
+test('deposits: $200 for music, half of rentals and tablescapes', () => {
+  const dep = (over) => buildSnapshot(booking(over), catalog).money.deposit;
+  const music = { music_price: 110000, music_package: 'Silver, Duo' };
+  const table = [{ label: 'Custom tablescape design for 8 guests', amount: 50000 }];
+  assert.equal(dep({ cart: [], ...music }), 20000);
+  assert.equal(dep({ cart: [], ...music, extras: [{ label: 'Travel', amount: 6000 }] }), 20000, 'travel does not raise it');
+  assert.equal(dep({}), 12250);
+  assert.equal(dep({ fulfilment: 'delivery', delivery_fee: 3000 }), 13750, 'delivery counts as part of the rental');
+  assert.equal(dep({ cart: [], extras: table }), 25000);
+  assert.equal(dep(music), 20000 + 12250);
+  assert.equal(dep({ cart: [], ...music, extras: table }), 20000 + 25000);
+  assert.equal(dep({ cart: [], music_price: 15000, music_package: 'Short set' }), 15000, 'never more than the total');
+});
+
+test('the cancellation clause: deposit kept, nothing back in the last week', () => {
+  const text = (s) => clauses(s).find((c) => c.heading === 'Cancellation and refunds').body;
+  const s = buildSnapshot(booking(), catalog);
+  assert.match(text(s), /deposit is non-refundable/);
+  assert.match(text(s), /fewer than 7 days before the event, nothing you have paid is refunded/);
+  assert.match(text(s), /If we have to cancel .* refunded in full/);
+  // An agreement frozen under the old scale still reads the old way.
+  const old = { ...s, policy: { ...s.policy, cancellation: [{ days_before: 60, refund_percent: 100, label: '60 days or more before the event' }] } };
+  assert.match(text(old), /100% of the deposit is refunded if you cancel 60 days or more/);
+  assert.doesNotMatch(text(old), /non-refundable/);
 });
 
 // --- the rental window -----------------------------------------------------

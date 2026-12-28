@@ -100,7 +100,7 @@ September `contracts` work (recovered from the Mac). Detail and history: vault h
 | `src/admin.js` | Console pages (Home, Bookings, Invoices, Inventory) and the client pages `/q/` quote, `/c/` agreement (signed on the page), `/i/` invoice. |
 | `src/documents.js` | Rules: `draftFromInquiry`, `generateVersion` (voids unsigned versions and unpaid invoices, credits paid ones), `signContract`, payments, inventory holds and clashes. |
 | `src/contract.js` | Frozen snapshot builder and the three renderers. Rendering never reads the catalog. |
-| `src/policy.js` | Deposit, balance timing, cancellation ladder, payment details, music terms. **`confirmed: false`**: agreements and invoices cannot be sent or signed until Becca agrees the numbers. Quotes can be sent. |
+| `src/policy.js` | Deposits, balance timing, cancellation (agreed 2026-12-28), plus placeholders: late fee, rental window, music timings, payment details. **`confirmed: false`**: agreements and invoices cannot be sent or signed until Becca agrees the placeholders. Quotes can be sent. |
 | `src/access.js` | Cloudflare Access JWT check, so a missing Access app locks everyone out instead of opening the console. |
 | `migrations/0010_contracts.sql`, `0011_admin.sql` | bookings, contracts, signatures, invoices; item replacement costs. Additive. **Not applied.** |
 
@@ -1068,6 +1068,6 @@ write a booking. A third of the catalog is one-of-one. Reading availability and 
 the reservation must be one indivisible step, which is what the Durable Object is for.
 Do not ship self-serve booking without it.
 
-**Still unanswered:** deposit amount, cancellation and refund policy, whether the
+**Still unanswered:** whether the
 contract wording holds up in Tennessee (not a question to answer from here), and who is
 on call when a booking fails at 11pm on a Friday.

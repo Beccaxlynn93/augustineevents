@@ -7,10 +7,10 @@
  *
  * CONFIRMED IS FALSE UNTIL THE OWNERS SAY OTHERWISE.
  *
- * CLAUDE.md records the deposit amount and the cancellation and refund policy as
- * open questions, and they still are. The values below are conventional for event
- * rental in this market, and they are placeholders, not advice. While `confirmed`
- * is false:
+ * Agreed by Justin on 2026-12-28: the deposits, that deposits are non-refundable,
+ * the balance date, and no refund in the last week. Everything marked PLACEHOLDER
+ * below is still conventional for this market rather than agreed. While
+ * `confirmed` is false:
  *
  *   - a contract can be generated and read internally
  *   - every rendering carries a visible unconfirmed banner
@@ -28,25 +28,23 @@
 export const POLICY = {
   confirmed: false,
 
-  // Share of the total taken to hold the date. Charged when the contract is
+  // Taken to hold the date (Justin, 2026-12-28). Charged when the contract is
   // signed, credited against the total, not an extra.
-  deposit_percent: 25,
+  // Live music: a flat amount in cents, whatever the package.
+  music_deposit: 20000,
+  // Rentals (delivery included) and custom tablescapes: a share of their total.
+  deposit_percent: 50,
 
-  // Minimum deposit in cents, so a small order still carries a real commitment.
-  deposit_minimum: 5000,
+  // The balance falls due this many days before the event (Justin, 2026-12-28).
+  balance_due_days_before: 7,
 
-  // The balance falls due this many days before the event.
-  balance_due_days_before: 14,
+  // Deposits are never refunded when the client cancels. Fewer than
+  // `no_refund_days_before` days before the event, nothing paid is refunded
+  // (Justin, 2026-12-28).
+  deposit_refundable: false,
+  no_refund_days_before: 7,
 
-  // Refund of the deposit by how far out the cancellation lands. Read top down;
-  // the first threshold the cancellation meets applies.
-  cancellation: [
-    { days_before: 60, refund_percent: 100, label: '60 days or more before the event' },
-    { days_before: 30, refund_percent: 50, label: '30 to 59 days before the event' },
-    { days_before: 0, refund_percent: 0, label: 'fewer than 30 days before the event' },
-  ],
-
-  // The standard window. Stated in the contract, overridable per booking, because
+  // PLACEHOLDER. The standard window. Stated in the contract, overridable per booking, because
   // the agreement must say what was actually agreed.
   rental_period_hours: 48,
 
@@ -54,7 +52,7 @@ export const POLICY = {
   // the two can be checked against each other.
   order_minimum: 15000,
 
-  // Late return, per day, as a share of the rental price of the outstanding items.
+  // PLACEHOLDER. Late return, per day, as a share of the rental price of the outstanding items.
   late_fee_percent_per_day: 50,
 
   governing_state: 'Tennessee',
@@ -84,12 +82,23 @@ export const POLICY = {
   },
 };
 
-/** Deposit in cents for a total in cents. */
-export function depositFor(total, policy = POLICY) {
+/**
+ * Deposit in cents for a booking, all amounts in cents.
+ *
+ * Music holds its date with the flat amount; everything else on the booking is
+ * charged at the percentage. When music is the only service, its flat deposit
+ * covers the whole booking, so a travel charge does not raise it.
+ *
+ * @param total       everything on the booking
+ * @param music       the music price included in that total
+ * @param otherService true when rentals or a tablescape are also booked
+ */
+export function depositFor({ total, music = 0, otherService = true }, policy = POLICY) {
   if (total <= 0) return 0;
-  const pct = Math.round((total * policy.deposit_percent) / 100);
+  const flat = music > 0 ? policy.music_deposit : 0;
+  const rest = otherService || music <= 0 ? Math.max(0, total - music) : 0;
   // Never ask for a deposit larger than the job itself.
-  return Math.min(total, Math.max(pct, policy.deposit_minimum));
+  return Math.min(total, flat + Math.round((rest * policy.deposit_percent) / 100));
 }
 
 /**
