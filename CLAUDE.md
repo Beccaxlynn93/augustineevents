@@ -100,7 +100,7 @@ September `contracts` work (recovered from the Mac). Detail and history: vault h
 | `src/admin.js` | Console pages (Home, Bookings, Invoices, Inventory) and the client pages `/q/` quote, `/c/` agreement (signed on the page), `/i/` invoice. |
 | `src/documents.js` | Rules: `draftFromInquiry`, `generateVersion` (voids unsigned versions and unpaid invoices, credits paid ones), `signContract`, payments, inventory holds and clashes. |
 | `src/contract.js` | Frozen snapshot builder and the three renderers. Rendering never reads the catalog. |
-| `src/policy.js` | Deposits, balance timing, cancellation (agreed 2026-12-28), plus placeholders: late fee, rental window, music timings, payment details. **`confirmed: false`**: agreements and invoices cannot be sent or signed until Becca agrees the placeholders. Quotes can be sent. |
+| `src/policy.js` | Deposits, balance timing, cancellation late fee, rental window, music timings and payment details, all agreed by Justin 2026-12-28. **`confirmed: true`**, so agreements and invoices can be sent. Versions drafted before that keep the unconfirmed banner and must be regenerated. |
 | `src/access.js` | Cloudflare Access JWT check, so a missing Access app locks everyone out instead of opening the console. |
 | `migrations/0010_contracts.sql`, `0011_admin.sql` | bookings, contracts, signatures, invoices; item replacement costs. Additive. **Not applied.** |
 

@@ -5,28 +5,24 @@
  * and nowhere else, because these are Becca's decisions and not the software's.
  * A number hardcoded into the agreement text is a number nobody can find later.
  *
- * CONFIRMED IS FALSE UNTIL THE OWNERS SAY OTHERWISE.
- *
- * Agreed by Justin on 2026-12-28: the deposits, that deposits are non-refundable,
- * the balance dates, and no refund of any payment in the last 30 days. Everything marked PLACEHOLDER
- * below is still conventional for this market rather than agreed. While
- * `confirmed` is false:
+ * Justin agreed every figure below on 2026-12-28, so `confirmed` is true and
+ * agreements and invoices can be sent. If a term is ever in doubt again, set it
+ * back to false. While it is false:
  *
  *   - a contract can be generated and read internally
  *   - every rendering carries a visible unconfirmed banner
- *   - sending one to a client is refused by src/admin.js
+ *   - sending or signing one is refused
  *
- * That is deliberate. The alternative is a plausible looking agreement going to a
- * couple with invented cancellation terms in it, which is worse than no feature.
+ * A version drafted while it was false keeps that banner and stays unsendable.
+ * Generate a new version of the booking to pick up the agreed terms.
  *
- * To go live: agree the numbers with Becca, set them here, flip `confirmed` to
- * true, and have a Tennessee attorney read `src/contract.js`. The wording in that
- * file is a first pass written from terms the business already operates by. It has
- * not been reviewed by a lawyer and this file cannot make it so.
+ * The wording in `src/contract.js` was written from terms the business already
+ * operates by. It has not been reviewed by a lawyer; a Tennessee attorney should
+ * read it.
  */
 
 export const POLICY = {
-  confirmed: false,
+  confirmed: true,
 
   // Taken to hold the date (Justin, 2026-12-28). Charged when the contract is
   // signed, credited against the total, not an extra.
@@ -48,7 +44,7 @@ export const POLICY = {
   deposit_refundable: false,
   no_refund_days_before: 30,
 
-  // PLACEHOLDER. The standard window. Stated in the contract, overridable per booking, because
+  // The standard window. Stated in the contract, overridable per booking, because
   // the agreement must say what was actually agreed.
   rental_period_hours: 48,
 
@@ -56,7 +52,7 @@ export const POLICY = {
   // the two can be checked against each other.
   order_minimum: 15000,
 
-  // PLACEHOLDER. Late return, per day, as a share of the rental price of the outstanding items.
+  // Late return, per day, as a share of the rental price of the outstanding items.
   late_fee_percent_per_day: 50,
 
   governing_state: 'Tennessee',
@@ -68,16 +64,15 @@ export const POLICY = {
   // identity in src/email.js: see the comment there.
   business_email: 'raugustinemusic@gmail.com',
 
-  // How a client pays, printed on every invoice. PLACEHOLDERS until Becca gives
-  // the business Venmo handle and Zelle address. A blank entry is left off the
-  // invoice rather than printed empty.
+  // How a client pays, printed on every invoice. The same details as on the
+  // contracts already in use. A blank entry is left off the invoice rather than
+  // printed empty.
   payment_methods: [
-    { name: 'Venmo', detail: '' },
-    { name: 'Zelle', detail: '' },
+    { name: 'Venmo', detail: '@RebeccaAugustine' },
+    { name: 'Zelle', detail: '906-395-6530' },
   ],
 
-  // Live music. Same rule as everything above: Becca's terms, placeholders until
-  // she confirms them.
+  // Live music.
   music: {
     // How long before the start the musicians arrive to set up.
     arrive_minutes_before: 60,

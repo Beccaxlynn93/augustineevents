@@ -76,6 +76,10 @@ const location = (res) => res.headers.get('location') || '';
 
 // ---------------------------------------------------------------------------
 
+// The owners have agreed the terms, so the gate is open in production. These tests
+// close it first to prove it still refuses, then open it again further down.
+POLICY.confirmed = false;
+
 test('without Access nothing under /admin is served', async () => {
   const res = await get('/admin', false);
   assert.equal(res.status, 403);
@@ -190,7 +194,13 @@ test('once the terms are confirmed: send, sign, pay', async (t) => {
   t.after(() => { POLICY.confirmed = false; });
 
   const b = one("SELECT * FROM bookings WHERE client_email = 'hannah@example.com'");
-  // The old version froze the placeholder terms, so a new one is made.
+  // The old version froze the placeholder terms, so it still cannot go out.
+  const old = one('SELECT id FROM contracts WHERE booking_id = ? AND version = 1', b.id);
+  const oldInv = one('SELECT id FROM invoices WHERE contract_id = ?', old.id);
+  assert.equal((await post(`/admin/send/contract/${old.id}`, {})).status, 409);
+  assert.equal((await post(`/admin/send/invoice/${oldInv.id}`, {})).status, 409);
+  assert.match(await (await get(`/admin/bookings/${b.id}`)).text(), /old draft terms/);
+  // A new version picks up the agreed ones.
   await post(`/admin/bookings/${b.id}/generate`, {});
   const [v2, v1] = all('SELECT * FROM contracts WHERE booking_id = ? ORDER BY version DESC', b.id);
   assert.equal(v2.version, 2);

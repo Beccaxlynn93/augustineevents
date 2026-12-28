@@ -114,7 +114,7 @@ const shortDate = (iso) => (iso ? prettyDate(iso.slice(0, 10)) : '');
 
 const CSS = `
   :root{--green:#4a5e40;--green-dark:#2e3b28;--cream:#f5f2ec;--text:#2c2c2c;
-        --muted:#5a5a5a;--rule:#e2ded4;--warn:#8a6d0b;--bad:#a33}
+        --muted:#5a5a5a;--rule:#e2ded4;--warn:#7a5f08;--bad:#a33}
   *{box-sizing:border-box}
   body{margin:0;background:var(--cream);color:var(--text);font-size:15px;line-height:1.6;
     font-family:'Jost',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
@@ -390,6 +390,21 @@ async function bookingList(env, who, flash, show) {
 // Booking detail
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether a drafted version carries agreed terms. Each version froze the terms in
+ * force when it was made, so a draft from before they were agreed stays unsendable
+ * until the booking is updated, which makes a new version.
+ */
+function termsAgreed(snapshot) {
+  return POLICY.confirmed && !!(snapshot && snapshot.policy && snapshot.policy.confirmed === true);
+}
+
+function oldTerms(bookingId) {
+  return html(`<p>Not sent. This version was drafted before the contract terms were agreed.
+      Open the booking and press <b>Save and update the quote</b>, then send the new version.</p>
+    <p><a href="/admin/bookings/${bookingId}">Back to the booking</a></p>`, 409);
+}
+
 function sendButton(kind, id, label, enabled, why) {
   return `<form method="post" action="/admin/send/${kind}/${id}" class="inline" target="_blank">
       <button class="btn small" type="submit"${enabled ? '' : ` disabled title="${esc(why)}"`}>${label}</button>
@@ -406,8 +421,9 @@ function docsCard(booking, contract, invoices, origin) {
     </div>`;
   }
 
-  const confirmed = POLICY.confirmed;
-  const blocked = 'Waiting on the last contract terms';
+  const confirmed = termsAgreed(JSON.parse(contract.snapshot));
+  const outdated = POLICY.confirmed && !confirmed && contract.status !== 'void';
+  const blocked = outdated ? 'Drafted before the terms were agreed. Save and update the quote first.' : 'Waiting on the last contract terms';
   const qStatus = contract.status === 'void' ? 'void' : contract.quote_viewed_at ? 'viewed' : contract.quote_sent_at ? 'sent' : 'draft';
 
   const invRows = invoices.map((v) => `
@@ -440,6 +456,8 @@ function docsCard(booking, contract, invoices, origin) {
     <p class="sub" style="margin-top:0">Version ${contract.version}, made ${esc(shortDate(contract.created_at))}.
       Total <b>${dollars(contract.total)}</b>. To change anything, edit the booking below and press
       <b>Save and update the quote</b>.</p>
+    ${outdated ? `<div class="warn"><strong>This version has the old draft terms.</strong>
+      Press <b>Save and update the quote</b> below to make one with the agreed terms. The agreement and invoices can be sent after that.</div>` : ''}
 
     <div class="doc">
       <div class="name"><b>Quote</b> ${pill(qStatus)}
@@ -910,6 +928,7 @@ async function send(env, kind, id, origin) {
       FROM invoices v JOIN bookings b ON b.id = v.booking_id LEFT JOIN contracts c ON c.id = v.contract_id
       WHERE v.id = ?`).bind(id).first();
     if (!v || v.status === 'void') return notFound('invoice');
+    if (!termsAgreed(JSON.parse(v.snapshot))) return oldTerms(v.booking_id);
     await db.prepare("UPDATE invoices SET sent_at = COALESCE(sent_at, ?), status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END WHERE id = ?")
       .bind(now, id).run();
     await db.prepare("UPDATE bookings SET status = 'draft' WHERE id = ? AND status = 'new'").bind(v.booking_id).run();
@@ -930,6 +949,7 @@ async function send(env, kind, id, origin) {
 
   if (kind === 'contract') {
     if (c.status === 'signed') return redirect(`/admin/bookings/${c.booking_id}`, 'Already signed.');
+    if (!termsAgreed(JSON.parse(c.snapshot))) return oldTerms(c.booking_id);
     await db.prepare("UPDATE contracts SET sent_at = COALESCE(sent_at, ?), status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END WHERE id = ?")
       .bind(now, id).run();
     const mail = composeEmail('contract', { name: c.client_name, link: `${origin}/c/${c.token}`, snapshot: JSON.parse(c.snapshot) });

@@ -413,7 +413,7 @@ const STYLE = `
   .sub{font-size:13px;color:var(--muted)}
   .banner{background:#fdf6e3;border:1px solid #e5d5a8;border-left:4px solid #c9a227;
     padding:14px 18px;margin:24px 0;font-size:14px;border-radius:2px}
-  .banner strong{color:#8a6d0b}
+  .banner strong{color:#7a5f08}
   .stamp{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
     font-weight:600;padding:4px 10px;border:1px solid currentColor;border-radius:2px}
 
@@ -685,7 +685,7 @@ function factsTable(s, ref) {
 }
 
 function stamps(status) {
-  if (status === 'draft') return '<p class="no-print"><span class="stamp" style="color:#8a6d0b">Draft</span></p>';
+  if (status === 'draft') return '<p class="no-print"><span class="stamp" style="color:#7a5f08">Draft</span></p>';
   if (status === 'void') return '<p><span class="stamp" style="color:#a33">Void, superseded</span></p>';
   if (status === 'signed') return '<p><span class="stamp" style="color:#4a5e40">Signed</span></p>';
   if (status === 'paid') return '<p><span class="stamp" style="color:#4a5e40">Paid</span></p>';
@@ -715,14 +715,14 @@ export function renderSnapshot(snapshot, opts = {}) {
   if (sig) {
     signBlock = `
     <div class="sign">
-      <div class="eyebrow" style="color:var(--muted)">Signed</div>
+      <div class="eyebrow" style="color:var(--muted);opacity:1">Signed</div>
       <p style="margin-top:10px">Signed electronically by <strong>${esc(sig.typed_name)}</strong> on ${esc(prettyMoment(sig.signed_at))} (UTC).</p>
       <p class="sub">The terms above are exactly the ones that were signed. They are kept on file and cannot change.</p>
     </div>`;
   } else if (opts.signAction) {
     signBlock = `
     <form class="sign" method="post" action="${esc(opts.signAction)}" id="sign">
-      <div class="eyebrow" style="color:var(--muted)">Sign this agreement</div>
+      <div class="eyebrow" style="color:var(--muted);opacity:1">Sign this agreement</div>
       ${opts.signError ? `<p class="err">${esc(opts.signError)}</p>` : ''}
       <label for="typed_name">Type your full name</label>
       <input id="typed_name" name="typed_name" autocomplete="name" required maxlength="120" value="">
@@ -733,7 +733,7 @@ export function renderSnapshot(snapshot, opts = {}) {
   } else {
     signBlock = `
     <div class="sign">
-      <div class="eyebrow" style="color:var(--muted)">Signatures</div>
+      <div class="eyebrow" style="color:var(--muted);opacity:1">Signatures</div>
       <p style="margin-top:10px">By signing below you agree to the terms above${svc.rental ? ', including Exhibit A' : ''}.</p>
       <div class="sign-row">
         <div><div class="rule"></div><div class="sub" style="margin-top:6px">${esc(s.client.name)}</div></div>

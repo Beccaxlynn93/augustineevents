@@ -310,8 +310,7 @@ test('the contract is marked noindex', () => {
 // --- the policy gate -------------------------------------------------------
 
 test('unconfirmed policy is visible on the page, not silent', () => {
-  assert.equal(POLICY.confirmed, false, 'if this has been flipped, read the banner test below');
-  const s = buildSnapshot(booking(), catalog);
+  const s = buildSnapshot(booking(), catalog, { ...POLICY, confirmed: false });
   assert.match(renderSnapshot(s), /not for sending/);
 });
 
