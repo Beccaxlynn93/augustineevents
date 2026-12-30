@@ -31,6 +31,10 @@ import {
 } from './documents.js';
 import { hashIp } from './guards.js';
 import { notifyOwners } from './email.js';
+import {
+  CHANNELS, MANUAL_CHANNELS, TIMING, followupsReady, openInquiries, followupFor, recordContact,
+  recordReply, recordNo, addInquiry, draftMessage, phoneAlert, standing, local,
+} from './followups.js';
 
 // Becca sends from her own Gmail. authuser picks that account when the browser
 // is signed in to more than one.
@@ -142,7 +146,7 @@ const CSS = `
   tr:last-child td{border-bottom:none}
   .pill{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;
     font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
-  .pill.draft,.pill.new{color:var(--warn)}.pill.sent{color:#2a6091}.pill.viewed{color:#6b4fa3}
+  .pill.draft,.pill.new,.pill.due{color:var(--warn)}.pill.waiting,.pill.quiet{color:var(--muted)}.pill.unanswered{color:var(--bad)}.pill.sent{color:#2a6091}.pill.viewed{color:#6b4fa3}
   .pill.signed,.pill.paid,.pill.confirmed{color:var(--green)}
   .pill.void,.pill.cancelled,.pill.overdue{color:var(--bad)}
   .btn{display:inline-block;appearance:none;border:1px solid var(--green-dark);
@@ -186,15 +190,26 @@ const CSS = `
   a{color:var(--green)}
   code{background:#f2efe8;padding:1px 5px;border-radius:2px;font-size:13px;word-break:break-all}
   .qty{width:90px;text-align:right}
+  .checks{display:flex;flex-wrap:wrap;gap:4px 20px;border:0;padding:0;margin:14px 0 0}
+  .checks legend{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:0}
+  .checks label{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:15px;letter-spacing:0;text-transform:none;color:inherit;font-weight:400;min-height:28px}
+  .checks input{width:18px;height:18px}
+  .log{margin:10px 0 0;padding-left:20px;font-size:14px}
   @media (max-width:620px){
     header .who{width:100%;margin-left:0}
     td,th{padding-right:8px}
     .hide-sm{display:none}
+    table.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    table.stack tr{display:block;padding:10px 0;border-bottom:1px solid #f2efe8}
+    table.stack tr:last-child{border-bottom:none}
+    table.stack td{display:block;padding:3px 0;border:0}
+    table.stack td.act{text-align:left;padding-top:8px}
+    table.stack td.act .row{justify-content:flex-start!important}
   }
 `;
 
 function layout({ title, who, flash, body, active }) {
-  const nav = [['/admin', 'Home'], ['/admin/bookings', 'Bookings'], ['/admin/invoices', 'Invoices'],
+  const nav = [['/admin', 'Home'], ['/admin/inquiries', 'Inquiries'], ['/admin/bookings', 'Bookings'], ['/admin/invoices', 'Invoices'],
     ['/admin/inventory', 'Inventory']]
     .map(([href, label]) =>
       `<a href="${href}"${active === href ? ' aria-current="page"' : ''}>${label}</a>`)
@@ -244,6 +259,12 @@ async function home(env, who, flash) {
   const db = env.augustine_inquiries;
   const today = nowIso().slice(0, 10);
 
+  // With follow-ups on, unconfirmed inquiries live on the Inquiries page and
+  // "Coming up" is only what is actually booked.
+  const tracking = await followupsReady(db);
+  const open = tracking ? await openInquiries(db) : [];
+  const needs = open.filter((r) => r.at.needs);
+
   const [fresh, upcoming, money, orphans] = await Promise.all([
     db.prepare(`
       SELECT b.*, i.package_type,
@@ -257,7 +278,7 @@ async function home(env, who, flash) {
              (SELECT c.total FROM contracts c WHERE c.booking_id = b.id ORDER BY version DESC LIMIT 1) AS total,
              (SELECT COALESCE(SUM(amount),0) FROM invoices v WHERE v.booking_id = b.id AND v.status = 'paid') AS paid
         FROM bookings b
-       WHERE b.status IN ('draft','confirmed') AND (b.event_date IS NULL OR b.event_date >= ?)
+       WHERE b.status IN (${tracking ? "'confirmed'" : "'draft','confirmed'"}) AND (b.event_date IS NULL OR b.event_date >= ?)
        ORDER BY COALESCE(b.event_date, '9999') ASC LIMIT 100`).bind(today).all(),
     db.prepare(`
       SELECT
@@ -308,6 +329,14 @@ async function home(env, who, flash) {
     <h1>Hello${who && /becca|raugustine/i.test(who) ? ', Becca' : ''}</h1>
     <p class="sub">New inquiries arrive here already priced, with a draft quote, agreement and invoices. Read them, adjust anything, then send.</p>
 
+    ${tracking ? `
+    <h2 id="follow-up">Needs follow-up</h2>
+    <div class="card">
+      ${needs.length ? inquiryTable(needs, '/admin') : '<div class="empty">Nobody to chase today.</div>'}
+      <p class="row" style="margin:14px 0 0"><a class="btn small" href="/admin/inquiries/new">Add an inquiry</a>
+        <a class="btn small ghost" href="/admin/inquiries">See all inquiries</a></p>
+    </div>` : ''}
+
     <div class="stats">
       <div class="stat"><b>${fresh.results.length}</b><span>New to review</span></div>
       <div class="stat"><b>${upcoming.results.length}</b><span>Upcoming bookings</span></div>
@@ -344,6 +373,211 @@ async function home(env, who, flash) {
         <tbody>${orphanRows}</tbody></table></div>
     </div>` : ''}`,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Inquiries and follow-ups
+// ---------------------------------------------------------------------------
+
+const STATE_LABEL = { unanswered: 'not answered', due: 'follow up', waiting: 'waiting', quiet: 'gone quiet' };
+
+const contactButton = (id, action, label, back, who, primary) => `
+  <form method="post" action="/admin/bookings/${id}/contact" class="inline">
+    <input type="hidden" name="action" value="${action}"><input type="hidden" name="back" value="${esc(back)}">
+    <button class="btn small${primary ? '' : ' ghost'}" type="submit"${who ? ` aria-label="${esc(`${label}: ${who}`)}"` : ''}>${label}</button>
+  </form>`;
+
+function inquiryTable(rows, back) {
+  const today = local(nowIso()).day;
+  return `<div class="scroll"><table class="stack">
+    <thead><tr><th>Who</th><th>Event</th><th>Where it stands</th><th></th></tr></thead>
+    <tbody>${rows.map((r) => `
+    <tr>
+      <td><a href="/admin/bookings/${r.id}">${esc(r.client_name)}</a>
+        <div class="sub">${esc(r.from)}</div></td>
+      <td>${esc(prettyDate(r.event_date) || 'No date')}${r.total != null ? `<div class="sub">${dollars(r.total)}</div>` : ''}</td>
+      <td><span class="pill ${r.at.state}">${STATE_LABEL[r.at.state]}</span>
+        <div class="sub">${esc(standing(r, today))}${r.at.state === 'waiting' ? `. Reminder ${esc(prettyDate(r.at.dueOn))}` : ''}</div></td>
+      <td class="act"><div class="row" style="justify-content:flex-end">
+        <a class="btn small" href="/admin/bookings/${r.id}#follow-up" aria-label="Write to them: ${esc(r.client_name)}">Write to them</a>
+        ${contactButton(r.id, 'replied', 'They replied', back, r.client_name)}</div></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+const notReady = (who) => layout({
+  title: 'Inquiries', who, active: '/admin/inquiries',
+  body: '<h1>Inquiries</h1><div class="card"><p style="margin:0">Follow-ups are built but not switched on yet. The database needs one update first. Tell Justin or Claude.</p></div>',
+});
+
+async function inquiryList(env, who, flash) {
+  const db = env.augustine_inquiries;
+  if (!(await followupsReady(db))) return notReady(who);
+  const rows = await openInquiries(db);
+  const section = (title, note, list, none) => `
+    <h2>${title}</h2>
+    <div class="card">${note ? `<p class="sub" style="margin-top:0">${note}</p>` : ''}
+      ${list.length ? inquiryTable(list, '/admin/inquiries') : `<div class="empty">${none}</div>`}</div>`;
+  return layout({
+    title: 'Inquiries', who, flash, active: '/admin/inquiries',
+    body: `
+    <h1>Inquiries</h1>
+    <p class="sub">Everyone who has asked and not booked yet, wherever they came from. Booked, declined and past events drop off by themselves.</p>
+    <p style="margin:14px 0 0"><a class="btn" href="/admin/inquiries/new">Add an inquiry</a></p>
+    ${section('Needs follow-up', '', rows.filter((r) => r.at.needs), 'Nobody to chase today.')}
+    ${section('Waiting', '', rows.filter((r) => !r.at.needs && r.at.state !== 'quiet'), 'Nobody waiting.')}
+    ${section('Gone quiet', `Reminded ${TIMING.reminders} times with no reply. Writing to them, or tapping They replied, brings them back.`, rows.filter((r) => r.at.state === 'quiet'), 'Nobody here.')}
+    <h2>How reminders work</h2>
+    <div class="card">
+      <p style="margin-top:0">A new inquiry is flagged the morning after it arrives. After you contact someone, you are reminded in ${TIMING.waitDays} days,
+        or ${TIMING.soonWaitDays} days if their event is within ${TIMING.soonWithinDays} days. After ${TIMING.reminders} reminders with no reply they move to Gone quiet.
+        The list comes by email and phone alert at ${TIMING.hour}am, only on days there is someone to contact.</p>
+      <form method="post" action="/admin/inquiries/test-alert"><button class="btn small ghost" type="submit">Send a test alert to the phone</button></form>
+    </div>`,
+  });
+}
+
+function inquiryForm(who, { values = new URLSearchParams(), error } = {}) {
+  const v = (k) => esc(values.get(k) || '');
+  const f = (name, label, type = 'text', extra = '') =>
+    `<div><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${v(name)}" autocomplete="off" ${extra}></div>`;
+  const wants = values.getAll('wants');
+  return layout({
+    title: 'Add an inquiry', who, active: '/admin/inquiries',
+    body: `
+    <p class="sub" style="margin:0 0 4px"><a href="/admin/inquiries">Inquiries</a></p>
+    <h1>Add an inquiry</h1>
+    <p class="sub">For anyone who got in touch outside the website. Only a name and where they came from are needed.</p>
+    ${error ? `<div class="bad" role="alert">${esc(error)}</div>` : ''}
+    <form method="post" action="/admin/inquiries/new" class="card">
+      <div class="grid">
+        ${f('name', 'Name', 'text', 'required')}
+        <div><label for="channel">Came from</label><select id="channel" name="channel" required>
+          <option value="">Select one</option>
+          ${MANUAL_CHANNELS.map((k) => `<option value="${k}"${values.get('channel') === k ? ' selected' : ''}>${esc(CHANNELS[k])}</option>`).join('')}
+        </select></div>
+        ${f('email', 'Email', 'email')}
+        ${f('phone', 'Phone', 'tel')}
+        ${f('event_date', 'Event date', 'date')}
+      </div>
+      <fieldset class="checks"><legend>What they want</legend>
+        ${WANTS.map((w) => `<label><input type="checkbox" name="wants" value="${w}"${wants.includes(w) ? ' checked' : ''}>${w}</label>`).join('')}
+      </fieldset>
+      <label for="message">What they said</label>
+      <textarea id="message" name="message" rows="4" maxlength="4000">${v('message')}</textarea>
+      <fieldset class="checks"><legend>Your answer</legend>
+        <label><input type="checkbox" name="answered" value="yes"${values.get('answered') ? ' checked' : ''}>I have already answered them</label>
+      </fieldset>
+      <p style="margin:18px 0 0"><button class="btn" type="submit">Add inquiry</button></p>
+    </form>`,
+  });
+}
+
+const WANTS = ['Event Music', 'Event Rentals', 'Custom Tablescapes'];
+
+async function saveInquiry(env, who, body) {
+  const db = env.augustine_inquiries;
+  if (!(await followupsReady(db))) return notReady(who);
+  const get = (k, max) => (body.get(k) || '').trim().slice(0, max) || null;
+  const name = get('name', 120);
+  const channel = body.get('channel');
+  if (!name || !MANUAL_CHANNELS.includes(channel)) {
+    return inquiryForm(who, { values: body, error: 'Please add a name and choose where they came from.' });
+  }
+  const date = get('event_date', 10);
+  const { id } = await addInquiry(db, {
+    name, channel, email: get('email', 200), phone: get('phone', 40), message: get('message', 4000),
+    event_date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : null,
+    package_type: WANTS.filter((w) => body.getAll('wants').includes(w)).join(' + ') || null,
+    answered: body.get('answered') === 'yes',
+  });
+  return redirect(`/admin/bookings/${id}`, 'Inquiry added.');
+}
+
+async function contactAction(env, id, body) {
+  const db = env.augustine_inquiries;
+  if (!(await followupsReady(db))) return redirect(`/admin/bookings/${id}`, 'Follow-ups are not switched on yet.');
+  if (!(await db.prepare('SELECT id FROM bookings WHERE id = ?').bind(id).first())) return notFound('booking');
+  // Only ever back to one of our own pages.
+  const back = ['/admin', '/admin/inquiries'].includes(body.get('back')) ? body.get('back') : `/admin/bookings/${id}`;
+  switch (body.get('action')) {
+    case 'contacted':
+      await recordContact(db, id);
+      return redirect(back, 'Saved. The wait starts again from today.');
+    case 'replied':
+      await recordReply(db, id);
+      return redirect(back, 'Saved. The reminder is off.');
+    case 'no':
+      return redirect(back, await recordNo(db, id)
+        ? 'Closed. No more reminders. To reopen it, change the status under "Status and notes".'
+        : 'That booking is not an open inquiry, so nothing changed.');
+    default:
+      return new Response('No such action.', { status: 404 });
+  }
+}
+
+/** Opens Gmail with the message as she edited it, and counts it as contacting them. */
+async function writeTo(env, id, body) {
+  const db = env.augustine_inquiries;
+  const b = await db.prepare('SELECT client_email FROM bookings WHERE id = ?').bind(id).first();
+  if (!b) return notFound('booking');
+  if (!b.client_email) return redirect(`/admin/bookings/${id}`, 'There is no email address on this booking.');
+  if (await followupsReady(db)) await recordContact(db, id, 'You wrote to them by email');
+  return redirect(gmailComposeUrl({
+    to: b.client_email, from: SEND_FROM,
+    subject: (body.get('subject') || '').slice(0, 200), body: (body.get('body') || '').slice(0, 4000),
+  }));
+}
+
+async function testAlert(env) {
+  const r = await phoneAlert(env, { title: 'Augustine follow-ups', text: 'This is a test. Phone alerts are working.' });
+  return redirect('/admin/inquiries', r.sent ? 'Test alert sent. It should reach the phone in a few seconds.'
+    : r.why === 'not set up' ? 'Phone alerts are not set up yet. Tell Justin or Claude.' : 'The alert could not be sent. Tell Justin or Claude.');
+}
+
+function followupCard(r, quoteLink) {
+  if (!r) return '';
+  const history = r.log.length ? `<details style="margin-top:16px"><summary class="sub" style="cursor:pointer">Contact history</summary>
+      <ul class="log">${r.log.map((l) => `<li>${esc(prettyDate(local(l.at).day))}: ${esc(l.what)}</li>`).join('')}</ul></details>` : '';
+  if (!r.at) return history ? `<div class="card" id="follow-up"><h2>Keeping in touch</h2>${history}</div>` : '';
+
+  const msg = draftMessage(r, quoteLink);
+  const phone = String(r.client_phone || '').replace(/[^\d+]/g, '');
+  const back = `/admin/bookings/${r.id}`;
+  return `<div class="card" id="follow-up">
+    <h2>Keeping in touch</h2>
+    <p style="margin:0 0 12px"><span class="pill ${r.at.state}">${STATE_LABEL[r.at.state]}</span>
+      ${esc(standing(r, local(nowIso()).day))}. <span class="sub">Came from: ${esc(r.from)}.${r.at.state === 'waiting' ? ` Next reminder ${esc(prettyDate(r.at.dueOn))}.` : ''}</span></p>
+    <div class="row">
+      ${contactButton(r.id, 'replied', 'They replied', back, '', true)}
+      ${contactButton(r.id, 'contacted', 'I contacted them', back)}
+      ${contactButton(r.id, 'no', 'They said no', back)}
+    </div>
+    <form method="post" action="/admin/bookings/${r.id}/write" target="_blank">
+      <input type="hidden" name="subject" value="${esc(msg.subject)}">
+      <label for="fu-body">A message to start from</label>
+      <textarea id="fu-body" name="body" rows="10" maxlength="4000">${esc(msg.body)}</textarea>
+      <p class="sub" style="margin:6px 0 10px">Edit it however you like. Nothing is sent until you press send yourself.${r.at.state === 'unanswered' && r.total != null ? ' Emailing the quote counts as answering them too.' : ''}
+        ${r.client_email ? 'Opening Gmail counts as contacting them.' : ''} After a text or a direct message, tap <b>I contacted them</b>.</p>
+      <div class="row">
+        ${r.client_email ? '<button class="btn small" type="submit">Open in Gmail</button>' : ''}
+        ${phone ? `<a class="btn small ghost" id="fu-sms" data-to="${esc(phone)}" href="sms:${esc(phone)}?&amp;body=${esc(encodeURIComponent(msg.body))}">Open as a text</a>` : ''}
+        <button class="btn small ghost" type="button" id="fu-copy">Copy the message</button>
+        <span class="sub" id="fu-said" role="status"></span>
+      </div>
+    </form>
+    ${history}
+    <script>
+      (function () {
+        var t = document.getElementById('fu-body'), sms = document.getElementById('fu-sms');
+        if (sms) t.addEventListener('input', function () { sms.href = 'sms:' + sms.dataset.to + '?&body=' + encodeURIComponent(t.value); });
+        document.getElementById('fu-copy').addEventListener('click', function () {
+          var said = document.getElementById('fu-said');
+          navigator.clipboard.writeText(t.value).then(function () { said.textContent = 'Copied.'; },
+            function () { t.select(); said.textContent = 'Press copy on your keyboard.'; });
+        });
+      })();
+    </script>
+  </div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -500,6 +734,8 @@ async function bookingDetail(env, id, who, flash, origin) {
         ORDER BY CASE kind WHEN 'deposit' THEN 0 ELSE 1 END, id`).bind(id, contract.id).all()).results
     : [];
   const conflicts = await conflictsFor(db, booking, itemRows);
+  const follow = (await followupsReady(db)) ? await followupFor(db, id) : null;
+  const quoteLink = contract && contract.quote_sent_at && contract.status !== 'void' ? `${origin}/q/${contract.token}` : null;
 
   const cart = new Map();
   for (const line of JSON.parse(booking.cart || '[]')) cart.set(line.slug, line.qty);
@@ -611,11 +847,13 @@ async function bookingDetail(env, id, who, flash, origin) {
     <p class="sub">${esc(prettyDate(booking.event_date) || 'No date set')} &middot; ${pill(booking.status)}
       ${wants.length ? ' &middot; ' + wants.join(' + ') : ''}</p>
 
-    ${booking.status === 'new' ? `<div class="warn"><strong>Drafted automatically from their inquiry.</strong>
+    ${booking.status === 'new' && (contract || booking.source === 'website') ? `<div class="warn"><strong>Drafted automatically from their inquiry.</strong>
       Check it over, then send the quote.</div>` : ''}
     ${conflictBox}
 
     ${docsCard(booking, contract, invoices, origin)}
+
+    ${followupCard(follow, quoteLink)}
 
     ${inquiry ? `<details class="card"><summary style="cursor:pointer"><b>What they wrote</b> <span class="sub">(${esc(shortDate(inquiry.received_at))})</span></summary>
       <table style="margin-top:12px">
@@ -923,6 +1161,15 @@ async function send(env, kind, id, origin) {
       <p><a href="/admin">Back</a></p>`, 409);
   }
 
+  // Emailing a document is contacting them. Tracking must never stop a send.
+  const contacted = async (bookingId, what) => {
+    try {
+      if (await followupsReady(db)) await recordContact(db, bookingId, `You emailed the ${what}`, now);
+    } catch (err) {
+      console.error('contact not recorded:', err && err.message);
+    }
+  };
+
   if (kind === 'invoice') {
     const v = await db.prepare(`SELECT v.*, b.client_name, b.client_email, c.snapshot
       FROM invoices v JOIN bookings b ON b.id = v.booking_id LEFT JOIN contracts c ON c.id = v.contract_id
@@ -932,6 +1179,7 @@ async function send(env, kind, id, origin) {
     await db.prepare("UPDATE invoices SET sent_at = COALESCE(sent_at, ?), status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END WHERE id = ?")
       .bind(now, id).run();
     await db.prepare("UPDATE bookings SET status = 'draft' WHERE id = ? AND status = 'new'").bind(v.booking_id).run();
+    await contacted(v.booking_id, 'invoice');
     const mail = composeEmail('invoice', { name: v.client_name, link: `${origin}/i/${v.token}`, snapshot: JSON.parse(v.snapshot), invoice: v });
     return redirect(gmailComposeUrl({ to: v.client_email, from: SEND_FROM, ...mail }));
   }
@@ -943,6 +1191,7 @@ async function send(env, kind, id, origin) {
 
   if (kind === 'quote') {
     await db.prepare('UPDATE contracts SET quote_sent_at = COALESCE(quote_sent_at, ?) WHERE id = ?').bind(now, id).run();
+    await contacted(c.booking_id, 'quote');
     const mail = composeEmail('quote', { name: c.client_name, link: `${origin}/q/${c.token}`, snapshot: JSON.parse(c.snapshot) });
     return redirect(gmailComposeUrl({ to: c.client_email, from: SEND_FROM, ...mail }));
   }
@@ -952,6 +1201,7 @@ async function send(env, kind, id, origin) {
     if (!termsAgreed(JSON.parse(c.snapshot))) return oldTerms(c.booking_id);
     await db.prepare("UPDATE contracts SET sent_at = COALESCE(sent_at, ?), status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END WHERE id = ?")
       .bind(now, id).run();
+    await contacted(c.booking_id, 'agreement');
     const mail = composeEmail('contract', { name: c.client_name, link: `${origin}/c/${c.token}`, snapshot: JSON.parse(c.snapshot) });
     return redirect(gmailComposeUrl({ to: c.client_email, from: SEND_FROM, ...mail }));
   }
@@ -1086,6 +1336,10 @@ export async function handleAdmin(request, env) {
 
     if (path === '/admin/bookings/new') return createBooking(env, body);
     if (path === '/admin/inventory') return saveInventory(env, body);
+    if (path === '/admin/inquiries/new') return saveInquiry(env, who, body);
+    if (path === '/admin/inquiries/test-alert') return testAlert(env);
+    if ((m = /^\/admin\/bookings\/(\d+)\/contact$/.exec(path))) return contactAction(env, int(m[1]), body);
+    if ((m = /^\/admin\/bookings\/(\d+)\/write$/.exec(path))) return writeTo(env, int(m[1]), body);
     if ((m = /^\/admin\/bookings\/(\d+)$/.exec(path))) return updateBooking(env, int(m[1]), body);
     if ((m = /^\/admin\/bookings\/(\d+)\/generate$/.exec(path))) return generate(env, int(m[1]));
     if ((m = /^\/admin\/send\/(quote|contract|invoice)\/(\d+)$/.exec(path))) return send(env, m[1], int(m[2]), url.origin);
@@ -1107,6 +1361,8 @@ export async function handleAdmin(request, env) {
   }
 
   if (path === '/admin') return home(env, who, flash);
+  if (path === '/admin/inquiries') return inquiryList(env, who, flash);
+  if (path === '/admin/inquiries/new') return (await followupsReady(env.augustine_inquiries)) ? inquiryForm(who) : notReady(who);
   if (path === '/admin/bookings') return bookingList(env, who, flash, url.searchParams.get('show') || 'upcoming');
   if (path === '/admin/invoices') return invoiceList(env, who, flash);
   if (path === '/admin/inventory') return inventory(env, who, flash);

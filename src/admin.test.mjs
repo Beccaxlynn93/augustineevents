@@ -402,3 +402,62 @@ Priced by the website from the live catalog.',
   assert.equal(b.venue_address, null);
   assert.equal(one('SELECT total FROM contracts WHERE booking_id = ?', id).total, 2500 + 17500 + 150000);
 });
+
+// ---------------------------------------------------------------------------
+// Inquiry tracking (src/followups.js has its own tests for the rules)
+// ---------------------------------------------------------------------------
+
+test('an inquiry added by hand is tracked from the console', async () => {
+  const bad = await (await post('/admin/inquiries/new', { name: 'Ivy Lane', message: 'Loves <brass>' })).text();
+  assert.match(bad, /choose where they came from/);
+  assert.match(bad, /value="Ivy Lane"/, 'what she typed is kept');
+  assert.match(bad, /Loves &lt;brass&gt;/);
+
+  const res = await post('/admin/inquiries/new', {
+    name: 'Ivy Lane', channel: 'text', phone: '(615) 555-0111', event_date: '2028-05-06', wants: ['Event Music', 'Event Rentals'], message: 'Loves <brass>',
+  });
+  const id = Number(/bookings\/(\d+)/.exec(location(res))[1]);
+  const page = await (await get(`/admin/bookings/${id}`)).text();
+  assert.match(page, /Came from: Text/);
+  assert.match(page, /href="sms:6155550111\?&amp;body=Hi%20Ivy/);
+  assert.doesNotMatch(page, /Open in Gmail/, 'no email address, no Gmail button');
+
+  db.prepare('UPDATE followups SET received_at = ? WHERE booking_id = ?').run(new Date(Date.now() - 3 * 86400000).toISOString(), id);
+  assert.match(await (await get('/admin')).text(), /Needs follow-up[\s\S]*Ivy Lane[\s\S]*not answered yet/);
+
+  assert.equal(location(await post(`/admin/bookings/${id}/contact`, { action: 'contacted', back: 'https://evil.example' })).split('?')[0], `/admin/bookings/${id}`);
+  assert.match(await (await get('/admin/inquiries')).text(), /You last contacted them today\. Reminder/);
+  await post(`/admin/bookings/${id}/contact`, { action: 'replied', back: '/admin' });
+  assert.match(await (await get('/admin/inquiries')).text(), /They last replied today/);
+  await post(`/admin/bookings/${id}/contact`, { action: 'no' });
+  assert.doesNotMatch(await (await get('/admin/inquiries')).text(), /Ivy Lane/);
+});
+
+test('emailing a quote counts as contact, and the edited message goes to Gmail', async () => {
+  await inquire({ first_name: 'June', email: 'june@example.com', event_date: '2028-06-10', package_type: 'Event Music',
+    music_package: 'Silver, Duo', music_price: 1100, message: 'TEST - ignore' });
+  const b = one("SELECT * FROM bookings WHERE client_email = 'june@example.com'");
+  const c = one('SELECT * FROM contracts WHERE booking_id = ?', b.id);
+  await post(`/admin/send/quote/${c.id}`, {});
+  assert.ok(one('SELECT last_contact_at FROM followups WHERE booking_id = ?', b.id).last_contact_at);
+  assert.match(await (await get(`/admin/bookings/${b.id}`)).text(), new RegExp(`checking in|/q/${c.token}`, 'i'));
+  const res = await post(`/admin/bookings/${b.id}/write`, { subject: 'Hi', body: 'My own words' });
+  const to = new URL(location(res));
+  assert.equal(to.host, 'mail.google.com');
+  assert.equal(to.searchParams.get('body'), 'My own words');
+  assert.equal((await post(`/admin/bookings/${b.id}/contact`, { action: 'no' }, { origin: 'https://evil.example' })).status, 403);
+});
+
+test('the console still works before the follow-up tables exist', async () => {
+  db.exec('ALTER TABLE followups RENAME TO followups_off');
+  try {
+    assert.equal((await get('/admin')).status, 200);
+    assert.match(await (await get('/admin/inquiries')).text(), /not switched on yet/);
+    const b = one("SELECT id FROM bookings WHERE client_email = 'june@example.com'");
+    const page = await get(`/admin/bookings/${b.id}`);
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(await page.text(), /Keeping in touch/);
+  } finally {
+    db.exec('ALTER TABLE followups_off RENAME TO followups');
+  }
+});

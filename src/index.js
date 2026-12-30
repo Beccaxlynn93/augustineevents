@@ -23,6 +23,7 @@ import { driveFrom } from './distance.js';
 import { handleRsvp } from './rsvp.js';
 import { handleAdmin, serveClient } from './admin.js';
 import { draftFromInquiry } from './documents.js';
+import { receiveLead, runMorning } from './followups.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -267,6 +268,17 @@ async function recordInquiry(request, env, ctx) {
 }
 
 export default {
+  // The morning follow-up reminder (src/followups.js). Triggers are in
+  // wrangler.jsonc and only ever run for the live site, never a preview.
+  async scheduled(event, env) {
+    try {
+      const done = await runMorning(env, new Date(event.scheduledTime).toISOString());
+      console.log('follow-up reminders:', JSON.stringify(done));
+    } catch (err) {
+      console.error('follow-up reminders failed:', err && err.stack);
+    }
+  },
+
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
 
@@ -295,6 +307,16 @@ export default {
         // anything the visitor needs to act on. The browser ignores this
         // response either way.
         console.error('inquiry insert failed:', err && err.message);
+        return json({ ok: false, error: 'Could not record that right now.' }, 500);
+      }
+    }
+
+    // Ad leads from JB Home. The bearer token is the credential.
+    if (pathname === '/api/leads') {
+      try {
+        return await receiveLead(request, env);
+      } catch (err) {
+        console.error('lead not stored:', err && err.message);
         return json({ ok: false, error: 'Could not record that right now.' }, 500);
       }
     }

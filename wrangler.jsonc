@@ -36,6 +36,11 @@
   // onboarded first: npx wrangler email sending enable augustineevents.com
   "send_email": [{ "name": "EMAIL" }],
 
+  // The morning follow-up reminder, 7am in Nashville. Two entries because these
+  // are UTC: 12:00 is 7am in summer, 13:00 in winter. The code ignores whichever
+  // one is not 7am that day. Triggers apply only when main deploys.
+  "triggers": { "crons": ["0 12 * * *", "0 13 * * *"] },
+
   "observability": { "enabled": true },
 
   "assets": {

@@ -251,7 +251,7 @@ export function bookingFromInquiry(row, payload, catalog) {
   };
 }
 
-async function insertBooking(db, inquiryId, b, { status, source, notes }) {
+export async function insertBooking(db, inquiryId, b, { status, source, notes }) {
   const now = nowIso();
   const res = await db.prepare(`
     INSERT INTO bookings (created_at, updated_at, inquiry_id, client_name, client_email,
