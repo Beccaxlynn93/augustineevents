@@ -311,6 +311,71 @@ export async function bookingFromOlderInquiry(db, inquiryId) {
   return bookingId;
 }
 
+/**
+ * A booking agreed before the console existed (Justin, 2026-12-31): entered
+ * once, already confirmed, with what was agreed and what has been paid.
+ *
+ * `total` is what the client agreed to, in cents, and wins over today's prices:
+ * the difference becomes a line of its own, so an old price is kept without
+ * touching the catalog. Money already received is recorded as a paid invoice
+ * before the documents are made, so the balance asks only for the rest.
+ *
+ * Returns { id } or { error, existing } with a message fit to show.
+ */
+export async function addPastBooking(db, d) {
+  const { catalog } = await loadCatalog(db);
+  const extras = d.tablescape > 0 ? [{ label: 'Custom tablescape', amount: d.tablescape }] : [];
+  const priced = { ...d, event_date: d.event_date, extras };
+
+  let worked = 0;
+  if (d.cart.length || d.music_price || extras.length || d.delivery_fee) {
+    try {
+      worked = buildSnapshot({ ...priced, client_name: d.name }, catalog).money.total;
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+  const total = d.total || worked;
+  if (!total) return { error: 'Please add the agreed total, or what they booked.' };
+  if (d.paid > total) return { error: 'The amount paid is more than the total. Please check both.' };
+  if (total !== worked) extras.push({ label: worked ? 'Adjustment to the agreed price' : 'Booking as agreed', amount: total - worked });
+
+  const same = await db.prepare(`SELECT id FROM bookings WHERE status != 'cancelled' AND event_date = ?
+      AND (lower(client_name) = lower(?) OR (? != '' AND lower(client_email) = lower(?))) LIMIT 1`)
+    .bind(d.event_date, d.name, d.email || '', d.email || '').first();
+  if (same) return { error: `${d.name} already has a booking on this date.`, existing: same.id };
+
+  // If they first wrote through the website, keep the two together.
+  const inquiry = d.email ? await db.prepare(`SELECT i.id FROM inquiries i LEFT JOIN bookings b ON b.inquiry_id = i.id
+      WHERE b.id IS NULL AND lower(i.email) = lower(?) ORDER BY i.id DESC LIMIT 1`).bind(d.email).first() : null;
+
+  const now = nowIso();
+  const window = d.cart.length ? defaultWindow(d.event_date) : { start: null, end: null };
+  const res = await db.prepare(`
+    INSERT INTO bookings (created_at, updated_at, inquiry_id, client_name, client_email, client_phone,
+                          event_date, venue_name, rental_start, rental_end, fulfilment, delivery_address,
+                          delivery_fee, music_package, music_price, cart, extras, status, source, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', 'manual', ?)`)
+    .bind(now, now, inquiry ? inquiry.id : null, d.name, d.email || '', d.phone || null, d.event_date, d.venue || null,
+          window.start, window.end, d.fulfilment, d.fulfilment === 'delivery' ? d.venue || null : null, d.delivery_fee,
+          d.music_package || null, d.music_price, JSON.stringify(d.cart), JSON.stringify(extras),
+          ['Booked before the dashboard, added by hand.', d.notes].filter(Boolean).join('\n'))
+    .run();
+  const id = res.meta.last_row_id;
+
+  if (d.paid > 0) {
+    await db.prepare(`INSERT INTO invoices (booking_id, number, kind, amount, token, status, created_at, paid_at, paid_method)
+        VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?)`)
+      .bind(id, `${bookingRef(id)}-P1`, d.paid < total ? 'deposit' : 'balance', d.paid, newToken(), now,
+            d.paid_on ? `${d.paid_on}T12:00:00.000Z` : now, PAY_METHODS.includes(d.paid_method) ? d.paid_method : 'Other')
+      .run();
+  }
+  const { contractId } = await generateVersion(db, id);
+  // Its page is drawn from the version, which did not exist a moment ago.
+  await db.prepare('UPDATE invoices SET contract_id = ? WHERE booking_id = ? AND contract_id IS NULL').bind(contractId, id).run();
+  return { id };
+}
+
 // ---------------------------------------------------------------------------
 // Signing
 // ---------------------------------------------------------------------------

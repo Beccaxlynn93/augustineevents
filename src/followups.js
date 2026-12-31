@@ -156,7 +156,7 @@ export async function followupFor(db, bookingId, now = nowIso()) {
 // Recording
 // ---------------------------------------------------------------------------
 
-const log = (db, id, what, at) =>
+export const log = (db, id, what, at) =>
   db.prepare('INSERT INTO contact_log (booking_id, at, what) VALUES (?, ?, ?)').bind(id, at, what).run();
 const ensure = (db, id) => db.prepare('INSERT OR IGNORE INTO followups (booking_id) VALUES (?)').bind(id).run();
 
@@ -175,6 +175,14 @@ export async function recordReply(db, id, at = nowIso()) {
   await db.prepare('UPDATE followups SET replied_at = ?, reminders = 0, quiet_at = NULL WHERE booking_id = ?').bind(at, id).run();
   await db.prepare("UPDATE bookings SET status = 'draft' WHERE id = ? AND status = 'new'").bind(id).run();
   await log(db, id, 'They replied', at);
+}
+
+/** They booked, however they said so. Signing the agreement does the same by itself. */
+export async function recordBooked(db, id, at = nowIso()) {
+  const r = await db.prepare("UPDATE bookings SET status = 'confirmed', updated_at = ? WHERE id = ? AND status IN ('new', 'draft')").bind(at, id).run();
+  if (!r.meta.changes) return false;
+  await log(db, id, 'They booked', at);
+  return true;
 }
 
 /** They said no. Only an open inquiry can be closed this way, never a confirmed booking. */
