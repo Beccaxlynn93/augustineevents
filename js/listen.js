@@ -1,5 +1,5 @@
 /**
- * "Hear us play" on the music page. Nothing downloads until a clip is tapped.
+ * Listening section on the music page. Nothing downloads until a clip is tapped.
  * Safari and iPhone browsers will not stream from Workers static assets (no byte
  * ranges, see js/tablescapes.js), so there the clip is fetched whole and played
  * from memory. Without this file the videos show their posters only.
