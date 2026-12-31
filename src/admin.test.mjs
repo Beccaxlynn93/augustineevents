@@ -461,3 +461,58 @@ test('the console still works before the follow-up tables exist', async () => {
     db.exec('ALTER TABLE followups_off RENAME TO followups');
   }
 });
+
+test('"They booked" confirms an inquiry and ends its reminders', async () => {
+  const id = Number(/bookings\/(\d+)/.exec(location(await post('/admin/inquiries/new', { name: 'Opal Finch', channel: 'call' })))[1]);
+  assert.match(await (await get('/admin/inquiries')).text(), /They booked: Opal Finch/);
+  const res = await post(`/admin/bookings/${id}/contact`, { action: 'booked', back: '/admin' });
+  assert.equal(location(res).split('?')[0], `/admin/bookings/${id}`);
+  assert.equal(one('SELECT status FROM bookings WHERE id = ?', id).status, 'confirmed');
+  assert.doesNotMatch(await (await get('/admin/inquiries')).text(), /Opal Finch/);
+  assert.match(await (await get('/admin')).text(), /Coming up[\s\S]*Opal Finch/);
+});
+
+test('an existing booking keeps its agreed price and what was already paid', async () => {
+  const before = sent.length;
+  const res = await post('/admin/bookings/add', {
+    name: 'Pearl Moss', event_date: '2029-04-14', email: 'pearl@example.com', total: '$150.00', paid: '75', paid_method: 'Venmo', paid_on: '2026-11-02',
+    'qty_faux-floral-arrangement': '2', then: 'open',
+  });
+  const id = Number(/bookings\/(\d+)/.exec(location(res))[1]);
+  const b = one('SELECT * FROM bookings WHERE id = ?', id);
+  assert.equal(b.status, 'confirmed');
+  assert.equal(one('SELECT total FROM contracts WHERE booking_id = ?', id).total, 15000);
+  const inv = all('SELECT kind, amount, status, paid_method, paid_at, contract_id FROM invoices WHERE booking_id = ? ORDER BY id', id);
+  assert.equal(inv[0].status, 'paid');
+  assert.equal(inv[0].paid_at.slice(0, 10), '2026-11-02');
+  assert.ok(inv[0].contract_id);
+  assert.equal(inv.reduce((n, v) => n + v.amount, 0), 15000, 'only the rest is still owed');
+  assert.equal(sent.length, before, 'nobody is emailed');
+  const paidId = one("SELECT id FROM invoices WHERE booking_id = ? AND status = 'paid'", id).id;
+  assert.equal((await get(`/admin/preview/invoice/${paidId}`)).status, 200);
+  assert.match(await (await get('/admin/inventory')).text(), new RegExp(`bookings/${id}"`), 'the florals are held');
+
+  const twice = await (await post('/admin/bookings/add', { name: 'pearl moss', event_date: '2029-04-14', total: '100' })).text();
+  assert.match(twice, new RegExp(`already has a booking on this date\\. <a href="/admin/bookings/${id}"`));
+});
+
+test('an existing booking: agreed total only, today\'s prices, and mistakes', async () => {
+  await post('/admin/bookings/add', { name: 'Only Total', event_date: '2029-05-05', total: '1,200', then: 'another' });
+  const a = one("SELECT * FROM bookings WHERE client_name = 'Only Total'");
+  assert.deepEqual(JSON.parse(a.extras), [{ label: 'Booking as agreed', amount: 120000 }]);
+
+  await post('/admin/bookings/add', { name: 'List Price', event_date: '2029-05-12', music_package: 'Bronze Solo, ceremony' });
+  const b = one("SELECT * FROM bookings WHERE client_name = 'List Price'");
+  assert.equal(one('SELECT total FROM contracts WHERE booking_id = ?', b.id).total, 55000);
+  assert.equal(b.extras, '[]');
+
+  const n = () => one('SELECT COUNT(*) AS n FROM bookings').n;
+  const count = n();
+  const bad = async (f) => (await post('/admin/bookings/add', { name: 'Bad One', event_date: '2029-06-01', ...f })).text();
+  assert.match(await bad({ total: '12 hundred' }), /check the agreed total/);
+  assert.match(await bad({}), /add the agreed total/);
+  assert.match(await bad({ total: '100', paid: '200' }), /more than the total/);
+  assert.match(await bad({ total: '100', event_date: '' }), /name and the event date/);
+  assert.match(await bad({ total: '100', event_date: '' }), /value="Bad One"/);
+  assert.equal(n(), count);
+});

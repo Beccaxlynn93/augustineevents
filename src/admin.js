@@ -27,13 +27,13 @@ import { POLICY } from './policy.js';
 import {
   nowIso, bookingRef, loadCatalog, generateVersion, signContract, markInvoicePaid,
   markInvoiceUnpaid, paidOnBooking, bookingHolds, conflictsFor, composeEmail,
-  gmailComposeUrl, PAY_METHODS, MUSIC_PACKAGES, real, tablescapeFrom, bookingFromOlderInquiry,
+  gmailComposeUrl, PAY_METHODS, MUSIC_PACKAGES, real, tablescapeFrom, bookingFromOlderInquiry, addPastBooking,
 } from './documents.js';
 import { hashIp } from './guards.js';
 import { notifyOwners } from './email.js';
 import {
   CHANNELS, MANUAL_CHANNELS, TIMING, followupsReady, openInquiries, followupFor, recordContact,
-  recordReply, recordNo, addInquiry, draftMessage, phoneAlert, standing, local,
+  recordReply, recordNo, recordBooked, addInquiry, log, draftMessage, phoneAlert, standing, local,
 } from './followups.js';
 
 // Becca sends from her own Gmail. authuser picks that account when the browser
@@ -362,6 +362,8 @@ async function home(env, who, flash) {
       <p style="margin:14px 0 0"><form method="post" action="/admin/bookings/new" class="inline">
         <button class="btn small ghost" type="submit">Start a booking by hand</button></form>
         <span class="sub">&nbsp;For a phone call or a referral, with no website inquiry behind it.</span></p>
+      <p style="margin:10px 0 0"><a class="btn small ghost" href="/admin/bookings/add">Add an existing booking</a>
+        <span class="sub">&nbsp;For someone who already booked before this dashboard.</span></p>
     </div>
 
     ${orphans.results.length ? `
@@ -400,7 +402,8 @@ function inquiryTable(rows, back) {
         <div class="sub">${esc(standing(r, today))}${r.at.state === 'waiting' ? `. Reminder ${esc(prettyDate(r.at.dueOn))}` : ''}</div></td>
       <td class="act"><div class="row" style="justify-content:flex-end">
         <a class="btn small" href="/admin/bookings/${r.id}#follow-up" aria-label="Write to them: ${esc(r.client_name)}">Write to them</a>
-        ${contactButton(r.id, 'replied', 'They replied', back, r.client_name)}</div></td>
+        ${contactButton(r.id, 'replied', 'They replied', back, r.client_name)}
+        ${contactButton(r.id, 'booked', 'They booked', back, r.client_name)}</div></td>
     </tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -506,6 +509,11 @@ async function contactAction(env, id, body) {
     case 'replied':
       await recordReply(db, id);
       return redirect(back, 'Saved. The reminder is off.');
+    case 'booked':
+      // Always to their booking: the deposit is usually the next thing to record.
+      return redirect(`/admin/bookings/${id}`, await recordBooked(db, id)
+        ? 'Booked! Reminders are off and any rental items are held for their date. If they paid a deposit, press Mark paid beside it.'
+        : 'That booking is not an open inquiry, so nothing changed.');
     case 'no':
       return redirect(back, await recordNo(db, id)
         ? 'Closed. No more reminders. To reopen it, change the status under "Status and notes".'
@@ -549,6 +557,7 @@ function followupCard(r, quoteLink) {
       ${esc(standing(r, local(nowIso()).day))}. <span class="sub">Came from: ${esc(r.from)}.${r.at.state === 'waiting' ? ` Next reminder ${esc(prettyDate(r.at.dueOn))}.` : ''}</span></p>
     <div class="row">
       ${contactButton(r.id, 'replied', 'They replied', back, '', true)}
+      ${contactButton(r.id, 'booked', 'They booked', back)}
       ${contactButton(r.id, 'contacted', 'I contacted them', back)}
       ${contactButton(r.id, 'no', 'They said no', back)}
     </div>
@@ -611,13 +620,120 @@ async function bookingList(env, who, flash, show) {
     title: 'Bookings', who, flash, active: '/admin/bookings',
     body: `
     <h1>Bookings</h1>
-    <div class="row" style="margin:12px 0 16px">${tabs}</div>
+    <div class="row" style="margin:12px 0 16px">${tabs}
+      <a class="btn small ghost" style="margin-left:auto" href="/admin/bookings/add">Add an existing booking</a></div>
     <div class="card">
       ${rows.results.length ? `<div class="scroll"><table>
         <thead><tr><th>Client</th><th>Event</th><th>Status</th><th class="num">Paid</th></tr></thead>
         <tbody>${body}</tbody></table></div>` : '<div class="empty">None here.</div>'}
     </div>`,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Bookings from before the console
+// ---------------------------------------------------------------------------
+
+async function pastBookingForm(env, who, { values = new URLSearchParams(), error, existing, flash } = {}) {
+  const { itemRows } = await loadCatalog(env.augustine_inquiries);
+  const v = (k) => esc(values.get(k) || '');
+  const f = (name, label, type = 'text', extra = '') =>
+    `<div><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${v(name)}" autocomplete="off" ${extra}></div>`;
+  const money = 'inputmode="decimal" placeholder="0.00"';
+  const picked = itemRows.some((it) => int(values.get(`qty_${it.slug}`)) > 0);
+  let last = null;
+  const items = itemRows.map((it) => {
+    const h = it.category !== last ? `<tr><td colspan="2"><h3 style="margin:10px 0 0">${esc(it.category)}</h3></td></tr>` : '';
+    last = it.category;
+    return `${h}<tr><td>${esc(it.name)}<div class="sub">${it.total_qty} owned</div></td>
+      <td class="num"><input class="qty" type="number" name="qty_${esc(it.slug)}" min="0" max="${it.total_qty}" value="${v(`qty_${it.slug}`) || 0}" aria-label="${esc(it.name)} quantity"></td></tr>`;
+  }).join('');
+
+  return layout({
+    title: 'Add an existing booking', who, flash, active: '/admin/bookings',
+    body: `
+    <p class="sub" style="margin:0 0 4px"><a href="/admin/bookings">Bookings</a></p>
+    <h1>Add an existing booking</h1>
+    <p class="sub">For anyone who booked before this dashboard. It is saved as confirmed and nothing is sent to them. Only a name, a date and the agreed total are needed.</p>
+    ${error ? `<div class="bad" role="alert">${esc(error)}${existing ? ` <a href="/admin/bookings/${existing}">Open it</a>` : ''}</div>` : ''}
+    <form method="post" action="/admin/bookings/add">
+      <div class="card"><h2>Client and event</h2><div class="grid">
+        ${f('name', 'Name', 'text', 'required')}
+        ${f('event_date', 'Event date', 'date', 'required')}
+        ${f('email', 'Email', 'email')}
+        ${f('phone', 'Phone', 'tel')}
+        ${f('venue', 'Venue')}
+      </div></div>
+
+      <div class="card"><h2>Price and payments</h2><div class="grid">
+        ${f('total', 'Agreed total', 'text', money)}
+        ${f('paid', 'Paid so far', 'text', money)}
+        <div><label for="paid_method">Paid by</label><select id="paid_method" name="paid_method">${PAY_METHODS.map((m) => `<option${values.get('paid_method') === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+        ${f('paid_on', 'Paid on', 'date')}
+      </div>
+      <p class="sub" style="margin-bottom:0">The agreed total is what counts, even if prices have changed since. Leave it blank to use today's prices for what you fill in below.</p></div>
+
+      <div class="card"><h2>What they booked</h2>
+        <div class="grid">
+          <div><label for="music_package">Music package</label><select id="music_package" name="music_package">
+            <option value="">No music</option>
+            ${MUSIC_PACKAGES.map((p) => `<option value="${esc(p.name)}"${values.get('music_package') === p.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </select></div>
+          ${f('tablescape', 'Custom tablescape price', 'text', money)}
+          <div><label for="fulfilment">Rental delivery or pickup</label><select id="fulfilment" name="fulfilment">
+            <option value="pickup">They collect and return</option>
+            <option value="delivery"${values.get('fulfilment') === 'delivery' ? ' selected' : ''}>We deliver and collect</option></select></div>
+          ${f('delivery_fee', 'Delivery fee', 'text', money)}
+        </div>
+        <details style="margin-top:16px"${picked ? ' open' : ''}><summary class="btn small ghost">Rental items</summary>
+          <p class="sub">Add these so the pieces are held for their date and nobody else can book them.</p>
+          <div class="scroll"><table><tbody>${items}</tbody></table></div></details>
+        <label for="notes">Notes</label>
+        <textarea id="notes" name="notes" rows="3" maxlength="4000">${v('notes')}</textarea>
+        <p class="sub" style="margin-bottom:0">Never shown to the client.</p>
+      </div>
+
+      <div class="row" style="margin-bottom:26px">
+        <button class="btn" type="submit" name="then" value="open">Add booking</button>
+        <button class="btn ghost" type="submit" name="then" value="another">Add it and start another</button>
+      </div>
+    </form>`,
+  });
+}
+
+async function savePastBooking(env, who, body) {
+  const db = env.augustine_inquiries;
+  const get = (k, max) => (body.get(k) || '').trim().slice(0, max) || null;
+  const day = (k) => (/^\d{4}-\d{2}-\d{2}$/.test(body.get(k) || '') ? body.get(k) : null);
+  const again = (error, existing) => pastBookingForm(env, who, { values: body, error, existing });
+
+  const name = get('name', 120);
+  if (!name || !day('event_date')) return again('Please add a name and the event date.');
+  // A mistyped amount must be caught here, not quietly saved as zero.
+  for (const [k, label] of [['total', 'agreed total'], ['paid', 'amount paid'], ['tablescape', 'tablescape price'], ['delivery_fee', 'delivery fee']]) {
+    if (get(k, 40) && !/^\$?\s*[\d,]+(\.\d{1,2})?$/.test(get(k, 40))) return again(`Please check the ${label}. It should be a number, like 550.00.`);
+  }
+
+  const { catalog } = await loadCatalog(db);
+  const cart = [];
+  for (const [key, value] of body) {
+    if (key.startsWith('qty_') && int(value) > 0 && catalog.items.has(key.slice(4))) cart.push({ slug: key.slice(4), qty: int(value) });
+  }
+  const music = MUSIC_PACKAGES.find((p) => p.name === body.get('music_package'));
+  const out = await addPastBooking(db, {
+    name, email: get('email', 200), phone: get('phone', 40), venue: get('venue', 200), event_date: day('event_date'),
+    total: centsFromDollars(get('total', 40)), paid: centsFromDollars(get('paid', 40)),
+    paid_on: day('paid_on'), paid_method: body.get('paid_method'),
+    music_package: music ? music.name : null, music_price: music ? music.price : 0,
+    tablescape: centsFromDollars(get('tablescape', 40)), cart,
+    fulfilment: body.get('fulfilment') === 'delivery' ? 'delivery' : 'pickup',
+    delivery_fee: centsFromDollars(get('delivery_fee', 40)), notes: get('notes', 4000),
+  });
+  if (out.error) return again(out.error, out.existing);
+  if (await followupsReady(db)) await log(db, out.id, 'Added as an existing booking', nowIso());
+  return body.get('then') === 'another'
+    ? redirect('/admin/bookings/add', `${name} is added. Ready for the next one.`)
+    : redirect(`/admin/bookings/${out.id}`, 'Booking added and confirmed. Nothing was sent to the client.');
 }
 
 // ---------------------------------------------------------------------------
@@ -1335,6 +1451,7 @@ export async function handleAdmin(request, env) {
     const body = await form(request);
 
     if (path === '/admin/bookings/new') return createBooking(env, body);
+    if (path === '/admin/bookings/add') return savePastBooking(env, who, body);
     if (path === '/admin/inventory') return saveInventory(env, body);
     if (path === '/admin/inquiries/new') return saveInquiry(env, who, body);
     if (path === '/admin/inquiries/test-alert') return testAlert(env);
@@ -1363,6 +1480,7 @@ export async function handleAdmin(request, env) {
   if (path === '/admin') return home(env, who, flash);
   if (path === '/admin/inquiries') return inquiryList(env, who, flash);
   if (path === '/admin/inquiries/new') return (await followupsReady(env.augustine_inquiries)) ? inquiryForm(who) : notReady(who);
+  if (path === '/admin/bookings/add') return pastBookingForm(env, who, { flash });
   if (path === '/admin/bookings') return bookingList(env, who, flash, url.searchParams.get('show') || 'upcoming');
   if (path === '/admin/invoices') return invoiceList(env, who, flash);
   if (path === '/admin/inventory') return inventory(env, who, flash);

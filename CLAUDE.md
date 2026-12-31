@@ -115,7 +115,7 @@ September `contracts` work (recovered from the Mac). Detail and history: vault h
   Window widened by each item's turnaround days. Counts and replacement costs are editable in
   the console; prices are not (they drive the public site and booking form).
 
-### Inquiry tracking and follow-ups (2026-12-30, on `becca`, NOT live)
+### Inquiry tracking and follow-ups (live since 2026-12-30)
 
 Owners' decisions, Justin 2026-12-30: track every source; remind Becca when a client goes quiet; she
 taps "They replied" (no Gmail reading); nothing is ever sent to a client automatically.
@@ -129,8 +129,9 @@ taps "They replied" (no Gmail reading); nothing is ever sent to a client automat
 - **Ad leads**: `POST /api/leads` with `Authorization: Bearer <LEADS_TOKEN>`, posted by JB Home; the contract
   is above `receiveLead`. Repeats of an `external_id` are ignored.
 - **Secrets**: `NTFY_URL` (whole topic address; never in this public repo), optional `NTFY_TOKEN`, `LEADS_TOKEN`.
-- **To go live:** back up D1, apply `0012_followups.sql` (additive), set the secrets, then merge. Without the
-  migration the console works as before and says follow-ups are not switched on.
+- Migration 0012 is applied and the secrets are set. Without the migration the console works as before.
+- **Bookings from before the console** (`/admin/bookings/add`, `addPastBooking`): saved as confirmed with the
+  agreed total, which wins over today's prices through an adjustment line, and any payment already received.
 
 **To go live (in order):** (1) Becca confirms `src/policy.js` numbers + Venmo/Zelle; (2) Justin sets
 up Zero Trust > Access > Applications > Self-hosted for `augustineevents.com/admin` (allow Becca's
