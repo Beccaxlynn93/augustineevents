@@ -150,7 +150,7 @@
     }
 
     /* ── hear us play ── */
-    .clip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 30px); max-width: 960px; margin-inline: auto; }
+    .clip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: clamp(18px, 2.4vw, 30px); justify-content: center; margin-inline: auto; }
     .clip { display: grid; gap: 14px; align-content: start; }
     .clip-frame { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--green-dark); box-shadow: var(--shadow-md); }
     .clip-video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; }
@@ -163,7 +163,7 @@
     .clip figcaption { color: var(--muted); text-align: center; font-size: 0.98rem; }
     .clip figcaption strong { display: block; font-weight: 500; color: var(--green-dark); }
     @media (max-width: 700px) {
-      .clip-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; margin-inline: calc(var(--gutter) * -1); padding: 4px var(--gutter) 18px; }
+      .clip-grid { display: flex; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; margin-inline: calc(var(--gutter) * -1); padding: 4px var(--gutter) 18px; }
       .clip { flex: 0 0 68%; scroll-snap-align: center; }
     }
 
@@ -344,7 +344,7 @@
         <div class="section-head center">
           <p class="eyebrow center fade-in">Listen</p>
           <h2 class="h2 fade-in">Hear Becca play</h2>
-          <p class="lede fade-in">Becca on solo violin, and in a duo with Justin on piano. Tap a clip to play it with sound.</p>
+          <p class="lede fade-in">Becca on solo violin. Tap a clip to play it with sound.</p>
         </div>
         <div class="clip-grid" data-stagger>
           <figure class="clip fade-in">
@@ -353,13 +353,6 @@
               <button type="button" class="clip-play" aria-label="Play Chandelier, solo violin" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
             </div>
             <figcaption><strong>Chandelier</strong> solo violin</figcaption>
-          </figure>
-          <figure class="clip fade-in">
-            <div class="clip-frame">
-              <video id="clip-duo" class="clip-video" data-src="video/music-duo.mp4" poster="img/music-duo.webp" preload="none" playsinline width="540" height="960" aria-label="Count Your Blessings, violin and piano duo"><track kind="captions" src="video/music-duo.vtt" srclang="en" label="English" /></video>
-              <button type="button" class="clip-play" aria-label="Play Count Your Blessings, violin and piano duo" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-            </div>
-            <figcaption><strong>Count Your Blessings</strong> violin and piano duo</figcaption>
           </figure>
           <figure class="clip fade-in">
             <div class="clip-frame">
