@@ -626,7 +626,8 @@ only count when music is ticked. `?type=tablescapes` and `?package=Name` still p
   (`js/request-list.js`) keep picks in `sessionStorage.ameItems`; `js/rental-picker.js` ticks them.
 - **`.book-bar`** (`js/site.js`) keeps the booking button in reach on phones, and shows on any screen once pieces are picked.
 - **Phone** on the form is optional and travels inside the message, so it needs no database change.
-- **Music clips** (`js/listen.js`, `video/music-*.mp4`, captions in `.vtt`) load only when tapped.
+- **"Hear Becca play"** on the music page links to her Instagram reels. The recordings are covers, so do not host them
+  here (owner's choice, 2026-12-31). "So Easy" (the duo with Justin) joins as a third tile once its reel is posted.
 - **Retired pages** (`services`, the old music packages page, the old rentals PDF) redirect from `src/index.js`.
 - Reviews on the site are word for word. Shorten only by leaving off whole sentences; never reword.
 

@@ -32,7 +32,6 @@
   </script>
   <script src="js/site.js" defer></script>
   <script src="js/packages.js" defer></script>
-  <script src="js/listen.js" defer></script>
   <style>
     .options-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 36px); }
     .option-card { padding: clamp(30px, 3.6vw, 48px); display: grid; gap: 16px; align-content: start; }
@@ -150,21 +149,20 @@
     }
 
     /* ── hear us play ── */
-    .clip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); gap: clamp(18px, 2.4vw, 30px); justify-content: center; margin-inline: auto; }
-    .clip { display: grid; gap: 14px; align-content: start; }
-    .clip-frame { position: relative; border-radius: var(--radius-lg); overflow: hidden; background: var(--green-dark); box-shadow: var(--shadow-md); }
-    .clip-video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; }
-    .clip-play { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(20, 26, 18, 0.12); cursor: pointer; display: grid; place-items: center; }
-    .clip-play[hidden] { display: none; }
+    .clip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: clamp(18px, 2.4vw, 30px); justify-content: center; margin-inline: auto; }
+    .clip { position: relative; display: grid; gap: 14px; color: inherit; text-decoration: none; align-content: start; }
+    .clip-frame { position: relative; display: block; border-radius: var(--radius-lg); overflow: hidden; background: var(--green-dark); box-shadow: var(--shadow-md); }
+    .clip-frame img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; }
+    .clip-play { position: absolute; inset: 0; background: rgba(20, 26, 18, 0.12); display: grid; place-items: center; }
     .clip-play svg { width: 68px; height: 68px; padding: 18px; border-radius: 50%; background: var(--cream); color: var(--green-dark); box-shadow: var(--shadow-md); transition: transform 0.35s var(--ease); }
-    .clip-play:hover svg { transform: scale(1.08); }
-    .clip-play:focus-visible { outline-offset: -6px; outline: 3px solid var(--cream); }
-    .clip.is-loading .clip-play svg { opacity: 0.6; }
-    .clip figcaption { color: var(--muted); text-align: center; font-size: 0.98rem; }
-    .clip figcaption strong { display: block; font-weight: 500; color: var(--green-dark); }
+    .clip:hover .clip-play svg { transform: scale(1.08); }
+    .clip:focus-visible { outline: 3px solid var(--green); outline-offset: 6px; border-radius: var(--radius-lg); }
+    .clip-title { color: var(--muted); text-align: center; font-size: 0.98rem; }
+    .clip-title strong { display: block; font-weight: 500; color: var(--green-dark); }
+    .clip-link { justify-self: center; color: var(--green-dark); font-size: 0.95rem; text-decoration: underline; text-underline-offset: 4px; }
     @media (max-width: 700px) {
-      .clip-grid { display: flex; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; margin-inline: calc(var(--gutter) * -1); padding: 4px var(--gutter) 18px; }
-      .clip { flex: 0 0 68%; scroll-snap-align: center; }
+      .clip-grid { gap: 14px; }
+      .clip-play svg { width: 54px; height: 54px; padding: 14px; }
     }
 
     .pkg-footnote { text-align: center; margin-top: 28px; color: var(--muted); font-size: 0.88rem; }
@@ -344,30 +342,19 @@
         <div class="section-head center">
           <p class="eyebrow center fade-in">Listen</p>
           <h2 class="h2 fade-in">Hear Becca play</h2>
-          <p class="lede fade-in">Becca on solo violin, and in a duo with Justin on piano. Tap a clip to play it with sound.</p>
+          <p class="lede fade-in">Becca on solo violin. Tap one to watch it on Instagram.</p>
         </div>
         <div class="clip-grid" data-stagger>
-          <figure class="clip fade-in">
-            <div class="clip-frame">
-              <video id="clip-chandelier" class="clip-video" data-src="video/music-chandelier.mp4" poster="img/music-chandelier.webp" preload="none" playsinline width="540" height="960" aria-label="Chandelier, solo violin"><track kind="captions" src="video/music-chandelier.vtt" srclang="en" label="English" /></video>
-              <button type="button" class="clip-play" aria-label="Play Chandelier, solo violin" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-            </div>
-            <figcaption><strong>Chandelier</strong> solo violin</figcaption>
-          </figure>
-          <figure class="clip fade-in">
-            <div class="clip-frame">
-              <video id="clip-so-easy" class="clip-video" data-src="video/music-so-easy.mp4" poster="img/music-so-easy.webp" preload="none" playsinline width="540" height="960" aria-label="So Easy, violin and piano duo"><track kind="captions" src="video/music-so-easy.vtt" srclang="en" label="English" /></video>
-              <button type="button" class="clip-play" aria-label="Play So Easy, violin and piano duo" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-            </div>
-            <figcaption><strong>So Easy</strong> violin and piano duo</figcaption>
-          </figure>
-          <figure class="clip fade-in">
-            <div class="clip-frame">
-              <video id="clip-garden" class="clip-video" data-src="video/music-garden.mp4" poster="img/music-garden.webp" preload="none" playsinline width="540" height="960" aria-label="Ocean Eyes, solo violin"><track kind="captions" src="video/music-garden.vtt" srclang="en" label="English" /></video>
-              <button type="button" class="clip-play" aria-label="Play Ocean Eyes, solo violin" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-            </div>
-            <figcaption><strong>Ocean Eyes</strong> solo violin</figcaption>
-          </figure>
+          <a class="clip fade-in" href="https://www.instagram.com/reel/DcgtPtTM7-L/" target="_blank" rel="noopener">
+            <span class="clip-frame"><img src="img/music-chandelier.webp" alt="Becca playing violin on a sunny patio under a green fringe umbrella" width="540" height="960" loading="lazy" /><span class="clip-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>
+            <span class="clip-title"><strong>Chandelier</strong> solo violin</span>
+            <span class="clip-link">Watch on Instagram<span class="sr-only"> (opens in a new tab)</span></span>
+          </a>
+          <a class="clip fade-in" href="https://www.instagram.com/reel/DeK7HraNxPd/" target="_blank" rel="noopener">
+            <span class="clip-frame"><img src="img/music-garden.webp" alt="Becca playing violin in a garden at dusk with string lights behind" width="540" height="960" loading="lazy" /><span class="clip-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>
+            <span class="clip-title"><strong>Ocean Eyes</strong> solo violin</span>
+            <span class="clip-link">Watch on Instagram<span class="sr-only"> (opens in a new tab)</span></span>
+          </a>
         </div>
       </div>
     </section>
