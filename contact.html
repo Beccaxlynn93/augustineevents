@@ -206,9 +206,20 @@
     .hero-quick a { color: var(--green-dark); text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.45s var(--ease-out); }
     .hero-quick a:hover { background-size: 100% 1px; }
 
+    .aside-review { margin-top: 6px; padding-left: 18px; border-left: 2px solid var(--green); }
+    .aside-review blockquote { color: var(--text); font-weight: 300; }
+    .aside-review figcaption { margin-top: 8px; font-size: 0.9rem; font-weight: 500; color: var(--green-dark); }
+    .aside-review figcaption span { font-weight: 400; color: var(--muted); margin-left: 6px; }
+    .sent { display: grid; gap: 18px; padding: 20px 0; outline: none; }
+    .sent ol { padding-left: 1.2em; display: grid; gap: 8px; }
+
+    /* On phones the form comes first: no tall photo, and contact details after it. */
     @media (max-width: 960px) {
       .booking-grid { grid-template-columns: 1fr; }
-      .booking-aside { position: static; }
+      .booking-aside { position: static; order: 2; }
+      .page-hero .arch { display: none; }
+      .page-hero { padding-bottom: 36px; }
+      #booking { padding-top: 36px; }
     }
     @media (max-width: 900px) { .hero-quick { justify-content: center; } }
     @media (max-width: 768px) {
@@ -225,7 +236,7 @@
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-  <script>emailjs.init('_gnvsXbH1iYymclUs');</script>
+  <script>if (window.emailjs) emailjs.init('_gnvsXbH1iYymclUs');</script>
   <!-- Deferred by being a module. Not load-bearing: if it fails, the picker
        shows a fallback and the form still submits. -->
   <script type="module" src="/js/rental-picker.js"></script>
@@ -380,7 +391,7 @@
         <div class="page-hero-text">
           <p class="eyebrow rise" style="--d:0">Book Now</p>
           <h1 class="display rise" style="--d:1">Book your date</h1>
-          <div class="rise" style="--d:2"><p class="lede">Tell us your date and what you're planning. Becca will follow up by email to confirm availability.</p></div>
+          <div class="rise" style="--d:2"><p class="lede">Tell us your date and what you're planning. Becca will email you to say if it's open. Nothing to pay now, and nothing is booked until you say yes to your quote.</p></div>
           <div class="hero-quick rise" style="--d:3"><a href="mailto:raugustinemusic@gmail.com">raugustinemusic@gmail.com</a><a href="tel:9063956530">(906) 395-6530</a></div>
         </div>
         <figure class="arch reveal-clip">
@@ -401,6 +412,10 @@
             <li><span>Instagram</span><a href="https://instagram.com/augustinemusicandevents" target="_blank" rel="noopener">@augustinemusicandevents</a></li>
             <li><span>Service area</span><p>Greater Nashville, TN</p></li>
           </ul>
+          <figure class="aside-review fade-in">
+            <blockquote>She was very professional leading up to the wedding and the day of. 10000/10 recommend booking her for your events!</blockquote>
+            <figcaption>Grace H. <span>Wedding, 2026</span></figcaption>
+          </figure>
           <div class="aside-art" aria-hidden="true"><svg class="line-art" data-art="envelope"></svg></div>
         </aside>
         <div class="form-card fade-in">
@@ -417,8 +432,9 @@
           <label><span class="lbl">Last Name <span class="req" aria-hidden="true">*</span></span><input type="text" name="last_name" autocomplete="family-name" placeholder="Smith" required /></label>
         </div>
         <label><span class="lbl">Email <span class="req" aria-hidden="true">*</span></span><input type="email" name="email" autocomplete="email" placeholder="jane@example.com" required /></label>
+        <label><span class="lbl">Phone <span class="svc-hint">Optional, if you'd like a call or text</span></span><input type="tel" name="phone" autocomplete="tel" maxlength="40" /></label>
         <label><span class="lbl">Date of Event <span class="req" aria-hidden="true">*</span></span><input type="date" name="event_date" required /></label>
-        <label>Venue Address <input type="text" name="venue_address" placeholder="Venue name, street, city, state" /></label>
+        <label><span class="lbl">Venue or location <span class="svc-hint">Leave blank if you're still looking</span></span><input type="text" name="venue_address" placeholder="Venue name, street, city, state" /></label>
         <fieldset class="ts-setting svc-pick" id="servicePick">
           <legend>What are you booking? <span class="req" aria-hidden="true">*</span> <span class="svc-hint">Choose one or more</span></legend>
           <div class="ts-bubbles">
@@ -452,7 +468,7 @@
 
         <label class="pkg-field" id="musicField">Music Package
           <select name="music_package" id="musicPackageSelect">
-            <option value="0">Select a package</option>
+            <option value="0">Not sure yet, help me choose</option>
             <optgroup label="Ceremony Only">
               <option value="550">Bronze, Solo · $550</option>
               <option value="1100">Silver, Duo · $1,100</option>
@@ -518,8 +534,9 @@
           <input type="text" name="heard_other" id="heardOther" maxlength="120" autocomplete="off" />
         </label>
         <label>Message <textarea name="message" placeholder="Tell me about your event..."></textarea></label>
+        <p class="rental-min-msg" id="sendError" role="alert" hidden></p>
         <button type="submit" class="btn-green">Send Booking Request</button>
-        <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required. Your request goes directly to Becca, who will follow up by email to confirm availability and next steps. Any estimate shown above is a starting point, not a final quote. <strong>Serving the greater Nashville, TN area.</strong></p>
+        <p class="form-note">Fields marked <span class="req" aria-hidden="true">*</span> are required. There is nothing to pay now. Your request goes straight to Becca, who will email you about your date and next steps. Any estimate above is a starting point, not a final quote. <strong>Serving the greater Nashville, TN area.</strong></p>
       </form>
         </div>
       </div>
@@ -564,7 +581,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>&copy; 2026 Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
+      <p>&copy; <span data-year>2026</span> Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
       <p class="footer-credits"><span class="credit">Photography by <a href="https://www.instagram.com/erinelizabeth.photog?igsh=bGJ2ZzkxNmQ1M3Fk" target="_blank" rel="noopener" class="photo-credit-link">@erinelizabeth.photog</a></span> <span class="credit">Photography &amp; video by <a href="https://www.instagram.com/instilledvisuals" target="_blank" rel="noopener" class="photo-credit-link">@instilledvisuals</a></span></p>
     </div>
   </footer>
@@ -769,7 +786,12 @@
       if (tsGuestCount) tsLines.push('Guests: ' + tsGuestCount);
       if (tsSetting) tsLines.push('Setting: ' + tsSetting);
       if (tsTheme) tsLines.push('Theme inspiration: ' + tsTheme);
-      var fullMessage = form.querySelector('[name="message"]').value;
+      // The phone number rides in the message, so it reaches the email and the stored
+      // inquiry without a new column.
+      var phone = form.querySelector('[name="phone"]').value.trim();
+      var typedMessage = form.querySelector('[name="message"]').value;
+      if (phone) typedMessage = 'Phone: ' + phone + (typedMessage ? '\n\n' + typedMessage : '');
+      var fullMessage = typedMessage;
       if (tsLines.length) fullMessage = (fullMessage ? fullMessage + '\n\n' : '') + 'Custom Tablescape details\n' + tsLines.join('\n');
 
       var templateParams = {
@@ -796,6 +818,7 @@
       });
 
       var btn = form.querySelector('.btn-green');
+      document.getElementById('sendError').hidden = true;
       btn.textContent = 'Sending...';
       btn.disabled = true;
 
@@ -826,7 +849,7 @@
           music_price: musicChosen() ? (parseFloat(musicPackageSelect.value) || 0) : 0,
           // Structured copies for the notification email; the combined message in
           // templateParams is what gets stored.
-          client_message: form.querySelector('[name="message"]').value,
+          client_message: typedMessage,
           ts_guests: tsGuestCount,
           ts_setting: tsSetting,
           theme_inspiration: tsTheme
@@ -844,15 +867,21 @@
       }
 
       function done() {
-        form.innerHTML = '<p role="status" tabindex="-1" style="font-family:\'Playfair Display\',serif;font-size:1.4rem;color:var(--green-dark);text-align:center;padding:40px 0;">Thank you! We\'ll be in touch soon.</p>';
+        try { sessionStorage.removeItem('ameItems'); } catch (e) {}
+        form.innerHTML = '<div class="sent" role="status" tabindex="-1">' +
+          '<h2 class="h2">Thank you! Your request is in.</h2>' +
+          '<ol><li>Becca checks your date.</li><li>She emails you a quote for what you asked for.</li><li>If you love it, you sign online and pay your deposit, and the date is yours.</li></ol>' +
+          '<p>Forgot something, or in a hurry? Call <a href="tel:9063956530">(906) 395-6530</a>.</p></div>';
         // Move focus to the message so screen readers announce that it was sent (WCAG 4.1.3).
         var msg = form.querySelector('[role="status"]');
-        if (msg) msg.focus();
+        if (msg) { msg.focus({ preventScroll: true }); msg.scrollIntoView({ block: 'center' }); }
       }
       function failed() {
         btn.textContent = 'Send Booking Request';
         btn.disabled = false;
-        alert('Something went wrong. Please email raugustinemusic@gmail.com directly.');
+        var err = document.getElementById('sendError');
+        err.innerHTML = 'That did not send, and everything you typed is still here. Please try again, or email <a href="mailto:raugustinemusic@gmail.com">raugustinemusic@gmail.com</a>.';
+        err.hidden = false;
       }
 
       postInquiry().then(function (res) {
@@ -871,10 +900,28 @@
       });
     });
 
-    // Arriving from the Custom Tablescapes page (contact.html?type=tablescapes).
+    // Only future dates, in the visitor's own time zone.
     (function () {
-      if (new URLSearchParams(location.search).get('type') !== 'tablescapes') return;
-      serviceBoxes.find(function (b) { return b.value === 'tablescapes'; }).checked = true;
+      const d = new Date();
+      form0().event_date.min = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      function form0() { return document.querySelector('form').elements; }
+    })();
+
+    // Arriving from a service page (contact.html?type=music, rentals or tablescapes), or
+    // with pieces picked on the rentals page (?items=slug,slug). js/rental-picker.js ticks
+    // the pieces once the catalog has loaded.
+    (function () {
+      const q = new URLSearchParams(location.search);
+      const type = q.get('type');
+      let items = q.get('items') || '';
+      if (!items && (!type || type === 'rentals') && !q.get('package')) {
+        try { items = sessionStorage.getItem('ameItems') || ''; } catch (e) {}
+      }
+      window.__wantedItems = items.split(',').filter(Boolean).slice(0, 30);
+      const want = window.__wantedItems.length ? 'rentals' : type;
+      const box = serviceBoxes.find(function (b) { return b.value === want; });
+      if (!box) return;
+      box.checked = true;
       syncServices();
     })();
 

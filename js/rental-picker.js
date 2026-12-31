@@ -348,6 +348,15 @@ window.RentalPicker = {
   hasDeliveryOnly: () => !!(lastQuote && lastQuote.delivery_required),
 };
 
+// Pieces picked on the rentals page arrive as slugs in window.__wantedItems (set by
+// contact.html). Unknown slugs are ignored. A package wins over its own members.
+function preselect() {
+  const wanted = window.__wantedItems || [];
+  for (const row of list.querySelectorAll('.rental-row')) {
+    if (wanted.includes(row.dataset.slug)) row.querySelector('input[type="checkbox"]').checked = true;
+  }
+}
+
 // ---- boot -----------------------------------------------------------------
 
 async function boot() {
@@ -360,6 +369,7 @@ async function boot() {
     if (!rows || !Array.isArray(rows.items) || !rows.items.some((i) => i.listed)) throw new Error('empty catalog');
     render(rows);
     wire();
+    preselect();
     update();
   } catch (err) {
     console.warn('rental picker unavailable:', err && err.message);

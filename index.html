@@ -24,6 +24,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/site.css" />
+  <link rel="preload" as="image" href="img/hero-phone.webp" type="image/webp" media="(max-width: 700px) and (orientation: portrait)" fetchpriority="high" />
+  <link rel="preload" as="image" href="img/hero-wide.webp" type="image/webp" media="(min-width: 701px), (orientation: landscape)" fetchpriority="high" />
   <script>
     // Reveal animations hide content until it scrolls into view. Only do that
     // once js/site.js is running; if it never starts, show everything.
@@ -38,12 +40,16 @@
       display: grid; place-items: center; text-align: center; isolation: isolate;
       background: var(--green-dark);
     }
-    .hero-media { position: absolute; inset: 0; z-index: -2; background: url('hero 1.jpg') center / cover no-repeat; animation: pushIn 14s var(--ease-out) both; }
+    .hero-media { position: absolute; inset: 0; z-index: -2; background: url('img/hero-wide.webp') center / cover no-repeat; animation: pushIn 14s var(--ease-out) both; }
+    /* Phones get the upright photo of the brass and flowers, not a slice of the wide one. */
+    @media (max-width: 700px) and (orientation: portrait) { .hero-media { background-image: url('img/hero-phone.webp'); background-position: 50% 30%; } }
+    /* The upright photo has pale candles right behind the words, so it needs a deeper shade to keep them at 4.5:1. */
+    @media (max-width: 900px) { .hero::after { background: linear-gradient(rgba(20, 26, 18, 0.5), rgba(20, 26, 18, 0.66) 22%, rgba(20, 26, 18, 0.66) 70%, rgba(20, 26, 18, 0.35)) !important; } }
     @keyframes pushIn { from { transform: scale(1.12); } to { transform: scale(1); } }
     .hero::after {
       content: ''; position: absolute; inset: 0; z-index: -1;
       background:
-        radial-gradient(ellipse 62% 50% at 50% 50%, rgba(20, 26, 18, 0.6), transparent 74%),
+        radial-gradient(ellipse 66% 62% at 50% 46%, rgba(20, 26, 18, 0.66), rgba(20, 26, 18, 0.4) 55%, transparent 88%),
         linear-gradient(rgba(20, 26, 18, 0.45), rgba(20, 26, 18, 0.28) 38%, rgba(20, 26, 18, 0.5));
     }
     .hero-content { display: grid; justify-items: center; gap: 26px; padding: calc(var(--header-h) + 20px) var(--gutter) 90px; }
@@ -55,6 +61,10 @@
     .hero-text { color: var(--cream); max-width: 22ch; margin-inline: auto; font-size: clamp(2.6rem, 6vw, 5.2rem); line-height: 1.04; text-wrap: balance; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
     .hero-lede { max-width: 50ch; text-wrap: balance; color: var(--cream); font-size: clamp(1.05rem, 1.5vw, 1.2rem); font-weight: 400; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); line-height: 1.7; }
     .hero .btn-row { justify-content: center; }
+
+    .hero-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 28px; }
+    .hero-links a { color: var(--cream); font-size: 1rem; padding-block: 6px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
+    .hero-links a:hover { text-decoration-thickness: 2px; }
 
     .scroll-cue { position: absolute; left: 50%; bottom: 28px; width: 1px; height: 56px; transform: translateX(-50%); overflow: hidden; }
     .scroll-cue span { position: absolute; inset: 0; background: linear-gradient(transparent, var(--cream)); animation: cue 2.4s var(--ease) infinite; }
@@ -85,6 +95,8 @@
     .service-card--feature .text-link { color: var(--cream); }
     .service-card--feature .line-art { color: var(--cream); }
 
+    .card-price strong { font-weight: 500; color: var(--green-dark); }
+
     /* ── about ── */
     .about-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(40px, 7vw, 110px); align-items: center; }
     .about-copy { display: grid; gap: 22px; justify-items: start; }
@@ -98,7 +110,7 @@
     .photo-band .eyebrow { color: var(--on-dark); }
     /* Three short summaries floating over the photograph. Opaque enough that
        the text never depends on what part of the photo sits behind it. */
-    .offer-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); width: min(var(--wrap), 100%); margin-top: clamp(28px, 4vw, 48px); text-align: left; }
+    .offer-cards { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); width: min(var(--wrap), 100%); margin-top: clamp(28px, 4vw, 48px); text-align: left; }
     .offer-card {
       display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
       padding: clamp(24px, 2.6vw, 34px); border-radius: var(--radius-lg);
@@ -286,9 +298,12 @@
         <h1 class="hero-text display rise" style="--d:1">Romantic Music &amp; Custom Tablescapes</h1>
         <p class="hero-lede rise" style="--d:2">Live music and a candlelit table designed just for you, with a vintage, garden feel for your most intimate gatherings.</p>
         <div class="btn-row rise" style="--d:3">
-          <a href="custom-tablescapes.html" class="btn btn-solid-light">Custom Tablescapes <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
-          <a href="event-music.html" class="btn btn-light">Event Music</a>
-          <a href="event-rentals.html" class="btn btn-light">Explore Rentals</a>
+          <a href="contact.html" class="btn btn-solid-light">Check Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+        </div>
+        <div class="hero-links rise" style="--d:4">
+          <a href="custom-tablescapes.html">Custom Tablescapes</a>
+          <a href="event-music.html">Event Music</a>
+          <a href="event-rentals.html">Event Rentals</a>
         </div>
       </div>
       <a href="#offer" class="scroll-cue" aria-label="Scroll to what we offer"><span></span></a>
@@ -323,6 +338,7 @@
               <p class="service-card-kicker">Event Rentals</p>
               <h3 class="h3">Brass, linens and florals to rent</h3>
               <p>Our boutique rental collection: vintage brass candlesticks and candelabras, toile linens, faux florals, tableware and more. Rent the pieces you love for candlelit weddings and dinner parties.</p>
+              <p class="card-price">Brass candlesticks from <strong>$4</strong>. $150 order minimum.</p>
               <span class="text-link">View the collection <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>
             </div>
           </a>
@@ -333,11 +349,35 @@
             <div class="service-card-body has-art">
               <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="violin"></svg></span>
               <p class="service-card-kicker">Event Music</p>
-              <h3 class="h3">Violin, voice and piano for your ceremony</h3>
-              <p>Professional violinist with years of live performance experience, joined by Justin on piano. Custom music selections to make your ceremony uniquely yours.</p>
+              <h3 class="h3">Violin and voice for your ceremony</h3>
+              <p>Becca on violin or vocals, with Justin on piano or guitar if you'd like a duo. You choose up to four songs and we learn them for your day. No genre is off the table.</p>
+              <p class="card-price">Packages from <strong>$550</strong>.</p>
               <span class="text-link">See music packages <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>
             </div>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section bg-cream" id="kind-words">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow center fade-in">Kind words</p>
+          <h2 class="h2 fade-in">From our couples</h2>
+        </div>
+        <div class="review-grid review-grid--three" data-stagger>
+          <figure class="review fade-in">
+            <blockquote>Rebecca was an absolutely amazing performer! We had her play violin at our ceremony and then sing at our cocktail hour, both absolutely flawless and everyone was asking me where I found her all night!</blockquote>
+            <figcaption>Grace H. <span>Wedding, 2026</span></figcaption>
+          </figure>
+          <figure class="review fade-in">
+            <blockquote>Becca did a phenomenal job at our wedding! She was able to accommodate our music requests, which made the day feel even more special and personal. Our guests raved about her performance, and we're so happy she was part of our day!</blockquote>
+            <figcaption>Kaitlynn M. <span>Wedding, 2026</span></figcaption>
+          </figure>
+          <figure class="review fade-in">
+            <blockquote>Rebecca did an amazing job. She really elevated our wedding ceremony. She did a great job at picking songs that matched our vibe and she played the songs that we picked perfectly. I highly recommend her!</blockquote>
+            <figcaption>Grace B. <span>Wedding, 2025 &middot; via The Knot</span></figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -351,47 +391,44 @@
           <p class="eyebrow fade-in">About Becca</p>
           <h2 class="h2 fade-in">Hi, I'm Becca</h2>
           <div class="prose fade-in">
-            <p>Hi! I've been a professional musician for over 15 years. I specialize in weddings, parties, and corporate events, pairing live music with beautifully designed tables to create moments that bring your loved ones together.</p>
-            <p>Whether you're dreaming of a sweeping ceremony score or a fully styled micro wedding, I'm here to make it happen with care, intention, and a touch of perfection.</p>
+            <p>I've played the violin since I was three, and I've been a professional musician for over 15 years. I sing too, and my husband Justin joins me on piano or guitar.</p>
+            <p>The tables came later. I spent a year and a half gathering vintage brass for our own wedding and made the faux florals too. Now they get to go to other people's weddings and dinner parties.</p>
           </div>
           <div class="signature-row fade-in" aria-hidden="true"><p class="signature script">Becca</p><span class="signature-art"><svg class="line-art" data-art="violin"></svg><svg class="line-art" data-art="vase"></svg></span></div>
           <div class="btn-row fade-in">
-            <a href="contact.html" class="btn">Contact Me <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+            <a href="contact.html" class="btn">Ask About Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
             <a href="about.html" class="text-link">More about Becca</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="photo-band" aria-label="Mix and match">
+    <section class="photo-band" aria-label="How booking works">
       <img src="img/wisteria-chandelier.webp" alt="" loading="lazy" data-parallax="0.1" width="1400" height="933" />
       <div class="photo-band-copy">
-        <p class="eyebrow center fade-in">Mix and match</p>
-        <h2 class="band-line fade-in">Book one, or book all three.</h2>
-        <div class="offer-cards" data-stagger>
-          <div class="offer-card has-art fade-in">
-            <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="notes"></svg></span>
-            <p class="service-card-kicker">Event Music</p>
-            <h3>Live violin, voice and piano</h3>
-            <p>Violin or voice with Becca, or piano with Justin, as a solo, duo or trio for your ceremony and cocktail hour. Includes up to four songs you choose, learned just for you.</p>
-            <a href="event-music.html" class="text-link">Music packages <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
-          </div>
-          <div class="offer-card has-art fade-in">
-            <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="vase"></svg></span>
-            <p class="service-card-kicker">Event Rentals</p>
-            <h3>Boutique decor</h3>
-            <p>Vintage brass candlesticks and candelabras, sage toile linens, faux florals, tableware and more, with flat $30 delivery within a 30-minute drive of Donelson, TN, and farther for an extra fee.</p>
-            <a href="event-rentals.html" class="text-link">Browse the collection <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
-          </div>
-          <div class="offer-card has-art fade-in">
+        <p class="eyebrow center fade-in">How booking works</p>
+        <h2 class="band-line fade-in">Three steps to a booked date</h2>
+        <ol class="offer-cards" data-stagger>
+          <li class="offer-card has-art fade-in">
+            <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="calendar"></svg></span>
+            <p class="service-card-kicker">Step 1</p>
+            <h3>Send your date</h3>
+            <p>Tell us the date, the place and what you have in mind. One request covers music, rentals and tables, and there is nothing to pay.</p>
+          </li>
+          <li class="offer-card has-art fade-in">
+            <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="envelope"></svg></span>
+            <p class="service-card-kicker">Step 2</p>
+            <h3>Get your quote</h3>
+            <p>Becca checks the date and emails you a quote for exactly what you asked for. Change anything you like.</p>
+          </li>
+          <li class="offer-card has-art fade-in">
             <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="candelabra"></svg></span>
-            <p class="service-card-kicker">Custom Tablescapes</p>
-            <h3>A table designed for you</h3>
-            <p>Full-service table design for 2 to 25 guests, from elopements and bridal showers to dinner parties and micro weddings. We design, source, set up and tear down. Starting at $500.</p>
-            <a href="custom-tablescapes.html" class="text-link">Custom tablescapes <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
-          </div>
-        </div>
-        <p class="offer-more fade-in">Booking more than one? Send a single request and tell us everything you have in mind. <a href="contact.html" class="text-link">Start a booking <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a></p>
+            <p class="service-card-kicker">Step 3</p>
+            <h3>Sign and it's yours</h3>
+            <p>Sign your agreement online and pay the deposit: $200 for music, or half the total for rentals and custom tablescapes.</p>
+          </li>
+        </ol>
+        <div class="btn-row fade-in" style="margin-top: clamp(22px, 3vw, 34px);"><a href="contact.html" class="btn btn-solid-light">Check Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a></div>
       </div>
     </section>
 
@@ -408,7 +445,7 @@
           <a href="https://instagram.com/augustinemusicandevents" target="_blank" rel="noopener">@augustinemusicandevents</a>
         </div>
         <div class="btn-row fade-in">
-          <a href="contact.html" class="btn btn-solid-light">Send a Message <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+          <a href="contact.html" class="btn btn-solid-light">Check Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
         </div>
       </div>
     </section>
@@ -444,7 +481,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>&copy; 2026 Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
+      <p>&copy; <span data-year>2026</span> Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
       <p class="footer-credits"><span class="credit">Photography by <a href="https://www.instagram.com/erinelizabeth.photog?igsh=bGJ2ZzkxNmQ1M3Fk" target="_blank" rel="noopener" class="photo-credit-link">@erinelizabeth.photog</a></span> <span class="credit">Photography &amp; video by <a href="https://www.instagram.com/instilledvisuals" target="_blank" rel="noopener" class="photo-credit-link">@instilledvisuals</a></span></p>
     </div>
   </footer>

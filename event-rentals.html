@@ -31,6 +31,7 @@
     setTimeout(function () { if (!window.__siteReady) document.documentElement.classList.remove('reveal-ready'); }, 2500);
   </script>
   <script src="js/site.js" defer></script>
+  <script src="js/request-list.js" defer></script>
   <style>
     /* ── category chips: sticky, and follow the section in view ── */
     .catalog { padding-top: 0; }
@@ -93,6 +94,14 @@
       border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); color: var(--green);
       font-size: 0.62rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase;
     }
+    .item-add {
+      margin-top: auto; align-self: flex-start; min-height: 40px; padding: 9px 18px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--green-dark); background: transparent; color: var(--green-dark); font-size: 0.88rem; font-weight: 500;
+      transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+    }
+    .item-add[hidden] { display: none; }
+    .item-add:hover, .item-add[aria-pressed="true"] { background: var(--green-dark); color: var(--cream); }
+    .item-add[aria-pressed="true"]::before { content: "\2713\00a0"; }
     .item-photo-coming-soon { aspect-ratio: 4 / 5; display: grid; place-items: center; background: var(--cream); color: var(--muted); font-family: var(--serif); }
 
     /* The Brass Collection Bundle: every piece pictured beside what it includes. */
@@ -311,7 +320,7 @@
         <li><a href="event-rentals.html" aria-current="page">Event Rentals</a></li>
         <li><a href="event-music.html">Event Music</a></li>
         <li><a href="custom-tablescapes.html">Custom Tablescapes</a></li>
-        <li><a href="contact.html" class="nav-cta">Book Now</a></li>
+        <li><a href="contact.html?type=rentals" class="nav-cta">Book Now</a></li>
       </ul>
     </nav>
     <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
@@ -323,8 +332,8 @@
         <div class="page-hero-text">
           <p class="eyebrow rise" style="--d:0">The Collection</p>
           <h1 class="display rise" style="--d:1">Event Rentals</h1>
-          <div class="rise" style="--d:2"><p class="lede">Brass, linens, florals and tableware to rent for weddings and intimate events in Nashville.</p><p class="lede" style="margin-top: 14px; font-size: 1rem;">Browse the collection below, then get in touch to check availability or put together a custom bundle.</p></div>
-          <div class="btn-row rise" style="--d:3"><a href="#catalog" class="btn">Browse the Collection <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a><a href="contact.html" class="btn btn-outline">Build Your Package</a></div>
+          <div class="rise" style="--d:2"><p class="lede">Vintage brass, toile linens, faux florals, tableware and more, for candlelit weddings and dinner parties around Nashville.</p><p class="lede" style="margin-top: 14px; font-size: 1rem;">Tap the pieces you like and send them in one request. $150 minimum, with delivery a flat $30 within a 30-minute drive of Donelson.</p></div>
+          <div class="btn-row rise" style="--d:3"><a href="#catalog" class="btn">Browse the Collection <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a><a href="contact.html?type=rentals" class="btn btn-outline">Check Your Date</a></div>
         </div>
         <figure class="arch reveal-clip">
           <img src="img/candelabra-table.webp" alt="A reception table set with brass candelabras, taper candles and white florals" fetchpriority="high" />
@@ -335,93 +344,13 @@
     <section class="section bg-white catalog" id="catalog">
       <nav class="chip-bar" aria-label="Rental categories">
         <div class="wrap chip-scroll" data-spy>
-          <a href="#tableware">Tableware &amp; Serveware</a>
           <a href="#decor">Décor &amp; Lighting</a>
+          <a href="#tableware">Tableware &amp; Serveware</a>
           <a href="#linens">Linens</a>
           <a href="#outdoor">Outdoor &amp; Entertainment</a>
         </div>
       </nav>
       <div class="wrap">
-
-    <!-- TABLEWARE & SERVEWARE -->
-    <div class="catalog-category" id="tableware">
-      <div class="category-header">
-        <h2>Tableware &amp; Serveware</h2>
-        <div class="category-line"><svg class="category-art" viewBox="0 0 124 64" aria-hidden="true" focusable="false"><path pathLength="1" d="M8 39 C 9 22, 39 22, 40 39"/><ellipse pathLength="1" cx="24" cy="40" rx="19" ry="3.2"/><path pathLength="1" d="M5 40 L10 61.5 Q10.4 63 12 63 H36 Q37.6 63 38 61.5 L43 40"/><path pathLength="1" d="M7 47 Q24 50 41 47"/><path pathLength="1" d="M8.6 54 Q24 57 39.4 54"/><path pathLength="1" d="M14 43.2 L16 62.5"/><path pathLength="1" d="M24 43.3 V63"/><path pathLength="1" d="M34 43.2 L32 62.5"/><path pathLength="1" d="M54 12 V22 Q54 27 58 27 Q62 27 62 22 V12"/><path pathLength="1" d="M56.7 12 V22"/><path pathLength="1" d="M59.3 12 V22"/><path pathLength="1" d="M58 27 C 56.6 40, 56.6 55, 57.2 63 H58.8 C 59.4 55, 59.4 40, 58 27"/><circle pathLength="1" cx="87" cy="36" r="21"/><circle pathLength="1" cx="87" cy="36" r="14"/><path pathLength="1" d="M77 58.5 H97"/><path pathLength="1" d="M80 58.5 L78 63"/><path pathLength="1" d="M94 58.5 L96 63"/><path pathLength="1" d="M114 31 V12 C 118.5 15, 119.5 23, 118 31 Z"/><path pathLength="1" d="M114.5 31 C 114 44, 114 56, 115 63 H117 C 118 56, 118 44, 117.5 31"/></svg></div>
-      </div>
-      <div class="items-grid" data-stagger>
-        <div class="item-card fade-in">
-          <img src="img/rental-dinner-plates.webp" alt="White round dinner plates stacked in a place setting with a cream napkin and gold leaf napkin ring on toile linen" loading="lazy" width="1000" height="1250" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">White Round Dinner Plates</div>
-              <div class="item-price">$1.25</div>
-            </div>
-            <div class="item-desc">10.5" Round Catering Coupe Dinner Plates in White</div>
-            <div class="item-meta">60 available &nbsp;·&nbsp; $1.25/plate, 20 plate minimum</div>
-            <div class="item-flag">Delivery Only Item</div>
-          </div>
-        </div>
-        <div class="item-card fade-in">
-          <img src="img/rental-salad-plates.webp" alt="A white round salad plate stacked on a dinner plate, with a cream napkin and gold leaf napkin ring on toile linen" loading="lazy" width="1000" height="1250" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">White Round Salad Plates</div>
-              <div class="item-price">$0.75</div>
-            </div>
-            <div class="item-desc">7.5" Round Catering Coupe Salad Plates in White</div>
-            <div class="item-meta">60 available &nbsp;·&nbsp; $0.75/plate, 20 plate minimum</div>
-            <div class="item-flag">Delivery Only Item</div>
-          </div>
-        </div>
-        <div class="item-card fade-in">
-          <img src="img/rental-dessert-ramekins.webp" alt="A white ruffled-rim dessert ramekin on a dark napkin, with gold flatware and brass candlesticks" loading="lazy" width="1000" height="1250" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">White Dessert Ramekins</div>
-              <div class="item-price">$1.75</div>
-            </div>
-            <div class="item-desc">Ruffled Rim Ceramic Mini pie, tart, and dessert ramekins in white</div>
-            <div class="item-meta">60 available &nbsp;·&nbsp; $1.75/dish, 20 dish minimum</div>
-            <div class="item-flag">Delivery Only Item</div>
-          </div>
-        </div>
-        <div class="item-card fade-in">
-          <img src="Photographer photos/Breadstick Baskets.jpg" alt="Breadstick Baskets" loading="lazy" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">Breadstick Baskets</div>
-              <div class="item-price">$1.25</div>
-            </div>
-            <div class="item-desc">4.5 x 4.5 x 4 in Woven Basket with Handles</div>
-            <div class="item-meta">18 available &nbsp;·&nbsp; $1.25/basket</div>
-          </div>
-        </div>
-        <div class="item-card fade-in">
-          <img src="Photographer photos/Beverage Dispensers.jpg" alt="Glass Beverage Dispensers" loading="lazy" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">Glass Beverage Dispensers</div>
-              <div class="item-price">$20</div>
-            </div>
-            <div class="item-desc">3 Gallon Hammered Glass Beverage Dispenser with glass lid and antique metal stand</div>
-            <div class="item-meta">4 available &nbsp;·&nbsp; $20/dispenser</div>
-            <div class="item-flag">Delivery Only Item</div>
-          </div>
-        </div>
-        <div class="item-card fade-in">
-          <img src="Photographer photos/Beverage Urns.jpg" alt="Beverage Urns" loading="lazy" />
-          <div class="item-card-body">
-            <div class="item-top">
-              <div class="item-name">Beverage Urns</div>
-              <div class="item-price">$20</div>
-            </div>
-            <div class="item-desc">Garden style beverage urns, perfect for welcome drinks, infused water, or any bottled beverage</div>
-            <div class="item-meta">2 available &nbsp;·&nbsp; $20 for both, 2 urn minimum</div>
-          </div>
-        </div>
-      </div>
-    </div>
 
     <!-- DÉCOR & LIGHTING -->
     <div class="catalog-category" id="decor">
@@ -443,14 +372,14 @@
           <p class="eyebrow">The whole collection</p>
           <h3>Brass Collection Bundle</h3>
           <p class="bundle-price">$250</p>
-          <p>Every brass piece, as one package:</p>
+          <p>Every brass piece, as one package. There is only one collection, so it goes to one event per date.</p>
           <ul class="bundle-list">
             <li><strong>50</strong><span class="sep" aria-hidden="true">|</span>brass candlesticks, short, medium and tall</li>
             <li><strong>8</strong><span class="sep" aria-hidden="true">|</span>matching 3 arm candelabras</li>
             <li><strong>1</strong><span class="sep" aria-hidden="true">|</span>9 arm focal candelabra</li>
             <li><strong>3</strong><span class="sep" aria-hidden="true">|</span>Italian brass vases, 2 small and 1 large</li>
           </ul>
-          <a href="contact.html" class="btn btn-light">Inquire About Bundle <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+          <a href="contact.html?items=brass-collection" class="btn btn-light">Request the Collection <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
         </div>
       </div>
 
@@ -464,6 +393,7 @@
             </div>
             <div class="item-desc">55" Cream Wisteria Chandelier</div>
             <div class="item-meta">1 available</div>
+            <button type="button" class="item-add" data-item="wisteria-chandelier" aria-pressed="false" hidden>Add to request<span class="sr-only">: Wisteria Chandelier</span></button>
           </div>
         </div>
         <div class="item-card fade-in">
@@ -475,6 +405,7 @@
             </div>
             <div class="item-desc">Ivory, white, and light blush roses, sweet peas, stock/larkspur, peonies, ranunculus, and lisianthus, with greenery including Italian ruscus and lighter fern</div>
             <div class="item-meta">4 available &nbsp;·&nbsp; $75 each or $250 for all four</div>
+            <button type="button" class="item-add" data-item="faux-floral-arrangement" aria-pressed="false" hidden>Add to request<span class="sr-only">: Faux Floral Large Arrangements</span></button>
           </div>
         </div>
         <div class="item-card fade-in">
@@ -486,6 +417,7 @@
             </div>
             <div class="item-desc">Assortment of short, medium, and tall brass candlestick holders.</div>
             <div class="item-meta">50 pieces total &nbsp;·&nbsp; $4/holder or $175 for the collection</div>
+            <button type="button" class="item-add" data-item="brass-candlestick" aria-pressed="false" hidden>Add to request<span class="sr-only">: Curated Brass Candlestick Collection</span></button>
           </div>
         </div>
         <div class="item-card fade-in">
@@ -497,6 +429,7 @@
             </div>
             <div class="item-desc">3 Arm Matching Brass Candelabras</div>
             <div class="item-meta">8 available &nbsp;·&nbsp; $10/candelabra or $70 for all</div>
+            <button type="button" class="item-add" data-item="brass-candelabra-3arm" aria-pressed="false" hidden>Add to request<span class="sr-only">: 3 Arm Brass Candelabras</span></button>
           </div>
         </div>
         <div class="item-card fade-in">
@@ -508,6 +441,93 @@
             </div>
             <div class="item-desc">9 Arm Focal Brass Candelabra, a stunning statement piece</div>
             <div class="item-meta">1 available</div>
+            <button type="button" class="item-add" data-item="brass-candelabra-9arm" aria-pressed="false" hidden>Add to request<span class="sr-only">: 9 Arm Candelabra</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLEWARE & SERVEWARE -->
+    <div class="catalog-category" id="tableware">
+      <div class="category-header">
+        <h2>Tableware &amp; Serveware</h2>
+        <div class="category-line"><svg class="category-art" viewBox="0 0 124 64" aria-hidden="true" focusable="false"><path pathLength="1" d="M8 39 C 9 22, 39 22, 40 39"/><ellipse pathLength="1" cx="24" cy="40" rx="19" ry="3.2"/><path pathLength="1" d="M5 40 L10 61.5 Q10.4 63 12 63 H36 Q37.6 63 38 61.5 L43 40"/><path pathLength="1" d="M7 47 Q24 50 41 47"/><path pathLength="1" d="M8.6 54 Q24 57 39.4 54"/><path pathLength="1" d="M14 43.2 L16 62.5"/><path pathLength="1" d="M24 43.3 V63"/><path pathLength="1" d="M34 43.2 L32 62.5"/><path pathLength="1" d="M54 12 V22 Q54 27 58 27 Q62 27 62 22 V12"/><path pathLength="1" d="M56.7 12 V22"/><path pathLength="1" d="M59.3 12 V22"/><path pathLength="1" d="M58 27 C 56.6 40, 56.6 55, 57.2 63 H58.8 C 59.4 55, 59.4 40, 58 27"/><circle pathLength="1" cx="87" cy="36" r="21"/><circle pathLength="1" cx="87" cy="36" r="14"/><path pathLength="1" d="M77 58.5 H97"/><path pathLength="1" d="M80 58.5 L78 63"/><path pathLength="1" d="M94 58.5 L96 63"/><path pathLength="1" d="M114 31 V12 C 118.5 15, 119.5 23, 118 31 Z"/><path pathLength="1" d="M114.5 31 C 114 44, 114 56, 115 63 H117 C 118 56, 118 44, 117.5 31"/></svg></div>
+      </div>
+      <div class="items-grid" data-stagger>
+        <div class="item-card fade-in">
+          <img src="img/rental-dinner-plates.webp" alt="White round dinner plates stacked in a place setting with a cream napkin and gold leaf napkin ring on toile linen" loading="lazy" width="1000" height="1250" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">White Round Dinner Plates</div>
+              <div class="item-price">$1.25</div>
+            </div>
+            <div class="item-desc">10.5" Round Catering Coupe Dinner Plates in White</div>
+            <div class="item-meta">60 available &nbsp;·&nbsp; $1.25/plate, 20 plate minimum</div>
+            <div class="item-flag">Delivery Only Item</div>
+            <button type="button" class="item-add" data-item="dinner-plate" aria-pressed="false" hidden>Add to request<span class="sr-only">: White Round Dinner Plates</span></button>
+          </div>
+        </div>
+        <div class="item-card fade-in">
+          <img src="img/rental-salad-plates.webp" alt="A white round salad plate stacked on a dinner plate, with a cream napkin and gold leaf napkin ring on toile linen" loading="lazy" width="1000" height="1250" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">White Round Salad Plates</div>
+              <div class="item-price">$0.75</div>
+            </div>
+            <div class="item-desc">7.5" Round Catering Coupe Salad Plates in White</div>
+            <div class="item-meta">60 available &nbsp;·&nbsp; $0.75/plate, 20 plate minimum</div>
+            <div class="item-flag">Delivery Only Item</div>
+            <button type="button" class="item-add" data-item="salad-plate" aria-pressed="false" hidden>Add to request<span class="sr-only">: White Round Salad Plates</span></button>
+          </div>
+        </div>
+        <div class="item-card fade-in">
+          <img src="img/rental-dessert-ramekins.webp" alt="A white ruffled-rim dessert ramekin on a dark napkin, with gold flatware and brass candlesticks" loading="lazy" width="1000" height="1250" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">White Dessert Ramekins</div>
+              <div class="item-price">$1.75</div>
+            </div>
+            <div class="item-desc">Ruffled Rim Ceramic Mini pie, tart, and dessert ramekins in white</div>
+            <div class="item-meta">60 available &nbsp;·&nbsp; $1.75/dish, 20 dish minimum</div>
+            <div class="item-flag">Delivery Only Item</div>
+            <button type="button" class="item-add" data-item="dessert-ramekin" aria-pressed="false" hidden>Add to request<span class="sr-only">: White Dessert Ramekins</span></button>
+          </div>
+        </div>
+        <div class="item-card fade-in">
+          <img src="Photographer photos/Breadstick Baskets.jpg" alt="Breadstick Baskets" loading="lazy" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">Breadstick Baskets</div>
+              <div class="item-price">$1.25</div>
+            </div>
+            <div class="item-desc">4.5 x 4.5 x 4 in Woven Basket with Handles</div>
+            <div class="item-meta">18 available &nbsp;·&nbsp; $1.25/basket</div>
+            <button type="button" class="item-add" data-item="breadstick-basket" aria-pressed="false" hidden>Add to request<span class="sr-only">: Breadstick Baskets</span></button>
+          </div>
+        </div>
+        <div class="item-card fade-in">
+          <img src="Photographer photos/Beverage Dispensers.jpg" alt="Glass Beverage Dispensers" loading="lazy" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">Glass Beverage Dispensers</div>
+              <div class="item-price">$20</div>
+            </div>
+            <div class="item-desc">3 Gallon Hammered Glass Beverage Dispenser with glass lid and antique metal stand</div>
+            <div class="item-meta">4 available &nbsp;·&nbsp; $20/dispenser</div>
+            <div class="item-flag">Delivery Only Item</div>
+            <button type="button" class="item-add" data-item="glass-beverage-dispenser" aria-pressed="false" hidden>Add to request<span class="sr-only">: Glass Beverage Dispensers</span></button>
+          </div>
+        </div>
+        <div class="item-card fade-in">
+          <img src="Photographer photos/Beverage Urns.jpg" alt="Beverage Urns" loading="lazy" />
+          <div class="item-card-body">
+            <div class="item-top">
+              <div class="item-name">Beverage Urns</div>
+              <div class="item-price">$20</div>
+            </div>
+            <div class="item-desc">Garden style beverage urns, perfect for welcome drinks, infused water, or any bottled beverage</div>
+            <div class="item-meta">2 available &nbsp;·&nbsp; $20 for both, 2 urn minimum</div>
+            <button type="button" class="item-add" data-item="beverage-urn" aria-pressed="false" hidden>Add to request<span class="sr-only">: Beverage Urns</span></button>
           </div>
         </div>
       </div>
@@ -532,6 +552,7 @@
               </div>
               <div class="item-desc">120" Round Polyester Tablecloths</div>
               <div class="item-meta">11 available &nbsp;·&nbsp; $10/tablecloth</div>
+            <button type="button" class="item-add" data-item="toile-round-tablecloth" aria-pressed="false" hidden>Add to request<span class="sr-only">: Sage Green Toile Round Tablecloths</span></button>
             </div>
           </div>
           <div class="item-card fade-in">
@@ -543,6 +564,7 @@
               </div>
               <div class="item-desc">90" x 156" Rectangular Polyester Tablecloths</div>
               <div class="item-meta">3 available &nbsp;·&nbsp; $10/tablecloth</div>
+            <button type="button" class="item-add" data-item="toile-rect-tablecloth" aria-pressed="false" hidden>Add to request<span class="sr-only">: Sage Green Toile Rectangular Tablecloths</span></button>
             </div>
           </div>
         </div>
@@ -564,6 +586,7 @@
               </div>
               <div class="item-desc">7ft Outdoor Fringe Push Button Tilt Patio Umbrella, great for an outdoor bar setup</div>
               <div class="item-meta">1 available</div>
+            <button type="button" class="item-add" data-item="patio-umbrella" aria-pressed="false" hidden>Add to request<span class="sr-only">: Sage Green Outdoor Umbrella</span></button>
             </div>
           </div>
           <div class="item-card fade-in">
@@ -575,6 +598,7 @@
               </div>
               <div class="item-desc">Homemade heavy duty wooden cornhole game set. 1 set includes 2 boards. Bags not included.</div>
               <div class="item-meta">2 sets available &nbsp;·&nbsp; $40/set</div>
+            <button type="button" class="item-add" data-item="cornhole-boards" aria-pressed="false" hidden>Add to request<span class="sr-only">: Cornhole Game Boards</span></button>
             </div>
           </div>
         </div>
@@ -620,7 +644,7 @@
           <a href="https://instagram.com/augustinemusicandevents" target="_blank" rel="noopener">@augustinemusicandevents</a>
         </div>
         <div class="btn-row fade-in">
-          <a href="contact.html" class="btn btn-solid-light">Send a Message <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+          <a href="contact.html?type=rentals" class="btn btn-solid-light">Check Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
         </div>
       </div>
     </section>
@@ -656,7 +680,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>&copy; 2026 Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
+      <p>&copy; <span data-year>2026</span> Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
       <p class="footer-credits"><span class="credit">Photography by <a href="https://www.instagram.com/erinelizabeth.photog?igsh=bGJ2ZzkxNmQ1M3Fk" target="_blank" rel="noopener" class="photo-credit-link">@erinelizabeth.photog</a></span> <span class="credit">Photography &amp; video by <a href="https://www.instagram.com/instilledvisuals" target="_blank" rel="noopener" class="photo-credit-link">@instilledvisuals</a></span></p>
     </div>
   </footer>

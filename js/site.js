@@ -420,6 +420,8 @@
     var fig = hero.querySelector('.arch'), text = hero.querySelector('.page-hero-text');
     if (!fig || !text) return;
     var H = hero.getBoundingClientRect(), F = fig.getBoundingClientRect();
+    // The booking page hides its photo on phones: nothing to hang a vine on.
+    if (!F.width) { var old = hero.querySelector('svg.hero-vines'); if (old) old.remove(); return; }
     var W = H.width, HH = H.height;
     // The text's own extent, not its grid column, which can be much wider.
     var T = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
@@ -846,6 +848,33 @@
       if (on && indicator) { indicator.style.width = on.offsetWidth + 'px'; indicator.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
     });
   });
+
+  // ---- footer year ---------------------------------------------------------
+  document.querySelectorAll('[data-year]').forEach(function (el) { el.textContent = Math.max(2026, new Date().getFullYear()); });
+
+  // ---- booking bar on phones ------------------------------------------------
+  // The menu hides "Book Now" behind the toggle on small screens, so once the
+  // hero has scrolled away a slim bar keeps it in reach. It steps aside for the
+  // closing banner and footer, which carry their own button. Not on the booking
+  // page. The rentals page fills it with the pieces picked (js/request-list.js).
+  (function () {
+    var cta = document.querySelector('.nav-cta');
+    var hero = document.querySelector('.hero, .page-hero');
+    if (!io || !cta || !hero || cta.getAttribute('aria-current') === 'page') return;
+    var bar = document.createElement('div');
+    bar.className = 'book-bar';
+    bar.innerHTML = '<span class="book-bar-text" aria-live="polite"></span><a class="btn btn-solid-light" href=""></a>';
+    var link = bar.querySelector('a');
+    link.setAttribute('href', cta.getAttribute('href'));
+    link.textContent = 'Check Your Date';
+    document.body.appendChild(bar);
+    var past = {};
+    var sync = function () { bar.classList.toggle('is-shown', !!past.hero && !past.end); };
+    new IntersectionObserver(function (e) { past.hero = !e[0].isIntersecting; sync(); }).observe(hero);
+    var end = document.querySelector('.closing') || document.querySelector('.site-footer');
+    if (end) new IntersectionObserver(function (e) { past.end = e[0].isIntersecting || e[0].boundingClientRect.top < 0; sync(); }).observe(end);
+    window.__bookBar = { el: bar, text: bar.querySelector('.book-bar-text'), link: link };
+  })();
 
   // ---- scroll-spy: highlight the chip for the section in view -------------
   document.querySelectorAll('[data-spy]').forEach(function (bar) {
