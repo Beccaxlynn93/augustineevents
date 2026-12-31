@@ -267,6 +267,21 @@ async function recordInquiry(request, env, ctx) {
   return json({ ok: true, notified: result.sent });
 }
 
+// Old pages that carried retired prices and services. Their files are excluded in
+// .assetsignore, so these requests reach the Worker and go to the current page.
+const RETIRED = {
+  '/services': '/',
+  '/Augustine Music Packages': '/event-music',
+  '/Augustine Wedding Rentals Catalog.pdf': '/event-rentals',
+};
+
+function retired(url) {
+  let path;
+  try { path = decodeURIComponent(url.pathname); } catch { return null; }
+  const to = RETIRED[path.replace(/(\.html|\/)$/, '')];
+  return to ? Response.redirect(new URL(to, url).href, 301) : null;
+}
+
 export default {
   // The morning follow-up reminder (src/followups.js). Triggers are in
   // wrangler.jsonc and only ever run for the live site, never a preview.
@@ -280,7 +295,11 @@ export default {
   },
 
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    const moved = retired(url);
+    if (moved) return moved;
 
     if (pathname === '/api/catalog') {
       if (request.method !== 'GET' && request.method !== 'HEAD') {

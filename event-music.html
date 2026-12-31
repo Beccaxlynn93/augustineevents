@@ -148,6 +148,23 @@
       .pkg-detail-cols { grid-template-columns: 1fr; }
     }
 
+    /* ── hear us play ── */
+    .clip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: clamp(18px, 2.4vw, 30px); justify-content: center; margin-inline: auto; }
+    .clip { position: relative; display: grid; gap: 14px; color: inherit; text-decoration: none; align-content: start; }
+    .clip-frame { position: relative; display: block; border-radius: var(--radius-lg); overflow: hidden; background: var(--green-dark); box-shadow: var(--shadow-md); }
+    .clip-frame img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; }
+    .clip-play { position: absolute; inset: 0; background: rgba(20, 26, 18, 0.12); display: grid; place-items: center; }
+    .clip-play svg { width: 68px; height: 68px; padding: 18px; border-radius: 50%; background: var(--cream); color: var(--green-dark); box-shadow: var(--shadow-md); transition: transform 0.35s var(--ease); }
+    .clip:hover .clip-play svg { transform: scale(1.08); }
+    .clip:focus-visible { outline: 3px solid var(--green); outline-offset: 6px; border-radius: var(--radius-lg); }
+    .clip-title { color: var(--muted); text-align: center; font-size: 0.98rem; }
+    .clip-title strong { display: block; font-weight: 500; color: var(--green-dark); }
+    .clip-link { justify-self: center; color: var(--green-dark); font-size: 0.95rem; text-decoration: underline; text-underline-offset: 4px; }
+    @media (max-width: 700px) {
+      .clip-grid { gap: 14px; }
+      .clip-play svg { width: 54px; height: 54px; padding: 14px; }
+    }
+
     .pkg-footnote { text-align: center; margin-top: 28px; color: var(--muted); font-size: 0.88rem; }
 
     .details .detail-item { background: var(--cream); border-color: transparent; box-shadow: none; }
@@ -299,7 +316,7 @@
         <li><a href="event-rentals.html">Event Rentals</a></li>
         <li><a href="event-music.html" aria-current="page">Event Music</a></li>
         <li><a href="custom-tablescapes.html">Custom Tablescapes</a></li>
-        <li><a href="contact.html" class="nav-cta">Book Now</a></li>
+        <li><a href="contact.html?type=music" class="nav-cta">Book Now</a></li>
       </ul>
     </nav>
     <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span></button>
@@ -311,8 +328,8 @@
         <div class="page-hero-text">
           <p class="eyebrow rise" style="--d:0">Live Musicians</p>
           <h1 class="display rise" style="--d:1">Event Music</h1>
-          <div class="rise" style="--d:2"><p class="lede">Live violin, voice and piano for ceremonies, cocktail hours, proposals and private parties around Nashville.</p></div>
-          <div class="btn-row rise" style="--d:3"><a href="#packages" class="btn">See Packages <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a><a href="contact.html" class="btn btn-outline">Book a Date</a></div>
+          <div class="rise" style="--d:2"><p class="lede">Live violin, voice and piano for ceremonies, cocktail hours, proposals and private parties around Nashville. Packages from $550.</p></div>
+          <div class="btn-row rise" style="--d:3"><a href="#hear-us" class="btn">Hear Becca Play <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a><a href="contact.html?type=music" class="btn btn-outline">Check Your Date</a></div>
         </div>
         <figure class="arch is-framed reveal-clip">
           <img src="img/becca-violin-bw.webp" alt="Becca playing violin on stage, in black and white" width="860" height="738" fetchpriority="high" style="--ratio: 860 / 738;" />
@@ -320,33 +337,24 @@
       </div>
     </section>
 
-    <section class="section bg-white">
+    <section class="section bg-white" id="hear-us">
       <div class="wrap">
         <div class="section-head center">
-          <p class="eyebrow center fade-in">What we play</p>
-          <h2 class="h2 fade-in">Music Options</h2>
+          <p class="eyebrow center fade-in">Listen</p>
+          <h2 class="h2 fade-in">Hear Becca play</h2>
+          <p class="lede fade-in">Becca on solo violin. Tap one to watch it on Instagram.</p>
         </div>
-        <div class="options-grid" data-stagger>
-          <div class="option-card card fade-in">
-            <svg class="line-art option-art" viewBox="0 0 120 80" aria-hidden="true" focusable="false"><circle pathLength="1" cx="46" cy="50" r="21"/><circle pathLength="1" cx="46" cy="50" r="17.5"/><circle pathLength="1" cx="70" cy="46" r="21"/><circle pathLength="1" cx="70" cy="46" r="17.5"/><path pathLength="1" d="M64.5 21 L67 16.5 H73 L75.5 21 L70 27 Z"/><path pathLength="1" d="M64.5 21 H75.5"/><path pathLength="1" d="M67 16.5 L70 27 L73 16.5"/><path pathLength="1" d="M82 12 V19 M78.5 15.5 H85.5"/><ellipse pathLength="1" cx="13" cy="40" rx="3.8" ry="2.7" transform="rotate(-20 13 40)"/><path pathLength="1" d="M16.5 39 V16"/><path pathLength="1" d="M16.5 16 C 18.5 20.5, 23.5 21.5, 22.5 28"/><ellipse pathLength="1" cx="96" cy="38" rx="3.6" ry="2.6" transform="rotate(-20 96 38)"/><ellipse pathLength="1" cx="109" cy="34" rx="3.6" ry="2.6" transform="rotate(-20 109 34)"/><path pathLength="1" d="M99.4 37 V16"/><path pathLength="1" d="M112.4 33 V12"/><path pathLength="1" d="M99.4 16 L112.4 12"/><path pathLength="1" d="M99.4 20.5 L112.4 16.5"/></svg>
-            <h3>Wedding Ceremony</h3>
-            <p class="note">One of the unique features of our service is our commitment to learning up to four specific songs chosen by you. This ensures that your ceremony feels deeply personal and reflective of your journey as a couple. No request is too big or small!</p>
-            <ul class="option-list">
-              <li><strong>Prelude:</strong> 20 to 30 minutes of music while your guests are being seated</li>
-              <li><strong>Processional:</strong> Bridal Party and Bride Entrance</li>
-              <li><strong>Special Song / Unity Song:</strong> Optional</li>
-              <li><strong>Recessional:</strong> Grand Exit</li>
-            </ul>
-          </div>
-          <div class="option-card card fade-in">
-            <svg class="line-art option-art" viewBox="0 0 120 86" aria-hidden="true" focusable="false"><g transform="translate(32 82) rotate(14)"><ellipse pathLength="1" cx="0" cy="-44" rx="17" ry="3"/><path pathLength="1" d="M-17 -44 C -16 -32, -8 -28, 0 -28 C 8 -28, 16 -32, 17 -44"/><path pathLength="1" d="M-13.5 -38.5 C -8 -36.5, 8 -36.5, 13.5 -38.5"/><path pathLength="1" d="M0 -28 V-2"/><ellipse pathLength="1" cx="0" cy="-1" rx="11" ry="2.2"/><path pathLength="1" d="M-12 -48 c 2 -4.5 6.5 -4.5 7.5 -1 c 1 3 -3 4.5 -4.5 1.2"/></g><g transform="translate(88 82) rotate(-14)"><ellipse pathLength="1" cx="0" cy="-44" rx="17" ry="3"/><path pathLength="1" d="M-17 -44 C -16 -32, -8 -28, 0 -28 C 8 -28, 16 -32, 17 -44"/><path pathLength="1" d="M-13.5 -38.5 C -8 -36.5, 8 -36.5, 13.5 -38.5"/><path pathLength="1" d="M0 -28 V-2"/><ellipse pathLength="1" cx="0" cy="-1" rx="11" ry="2.2"/><circle pathLength="1" cx="8" cy="-48" r="2.6"/><path pathLength="1" d="M8.6 -50.5 C 9.6 -55, 12.5 -57, 15 -58"/></g><path pathLength="1" d="M60 22 V30 M56 26 H64"/><path pathLength="1" d="M52.5 21 L55 23.5 M67.5 21 L65 23.5"/><ellipse pathLength="1" cx="24" cy="20" rx="3.4" ry="2.4" transform="rotate(-20 24 20)"/><path pathLength="1" d="M27.2 19 V2"/><path pathLength="1" d="M27.2 2 C 29 6, 33.5 7, 32.5 13"/></svg>
-            <h3>Cocktail Hour</h3>
-            <p class="note">The perfect backdrop for mingling and celebrating after the ceremony.</p>
-            <ul class="option-list">
-              <li>1 full hour of music in your choice of genre</li>
-              <li>Classical, Hymns, Pop/Rock, Disney, and more</li>
-            </ul>
-          </div>
+        <div class="clip-grid" data-stagger>
+          <a class="clip fade-in" href="https://www.instagram.com/reel/DcgtPtTM7-L/" target="_blank" rel="noopener">
+            <span class="clip-frame"><img src="img/music-chandelier.webp" alt="Becca playing violin on a sunny patio under a green fringe umbrella" width="540" height="960" loading="lazy" /><span class="clip-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>
+            <span class="clip-title"><strong>Chandelier</strong> solo violin</span>
+            <span class="clip-link">Watch on Instagram<span class="sr-only"> (opens in a new tab)</span></span>
+          </a>
+          <a class="clip fade-in" href="https://www.instagram.com/reel/DeK7HraNxPd/" target="_blank" rel="noopener">
+            <span class="clip-frame"><img src="img/music-garden.webp" alt="Becca playing violin in a garden at dusk with string lights behind" width="540" height="960" loading="lazy" /><span class="clip-play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></span>
+            <span class="clip-title"><strong>Ocean Eyes</strong> solo violin</span>
+            <span class="clip-link">Watch on Instagram<span class="sr-only"> (opens in a new tab)</span></span>
+          </a>
         </div>
       </div>
     </section>
@@ -425,6 +433,60 @@
       </div>
     </section>
 
+    <section class="section bg-white">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow center fade-in">What we play</p>
+          <h2 class="h2 fade-in">Music Options</h2>
+        </div>
+        <div class="options-grid" data-stagger>
+          <div class="option-card card fade-in">
+            <svg class="line-art option-art" viewBox="0 0 120 80" aria-hidden="true" focusable="false"><circle pathLength="1" cx="46" cy="50" r="21"/><circle pathLength="1" cx="46" cy="50" r="17.5"/><circle pathLength="1" cx="70" cy="46" r="21"/><circle pathLength="1" cx="70" cy="46" r="17.5"/><path pathLength="1" d="M64.5 21 L67 16.5 H73 L75.5 21 L70 27 Z"/><path pathLength="1" d="M64.5 21 H75.5"/><path pathLength="1" d="M67 16.5 L70 27 L73 16.5"/><path pathLength="1" d="M82 12 V19 M78.5 15.5 H85.5"/><ellipse pathLength="1" cx="13" cy="40" rx="3.8" ry="2.7" transform="rotate(-20 13 40)"/><path pathLength="1" d="M16.5 39 V16"/><path pathLength="1" d="M16.5 16 C 18.5 20.5, 23.5 21.5, 22.5 28"/><ellipse pathLength="1" cx="96" cy="38" rx="3.6" ry="2.6" transform="rotate(-20 96 38)"/><ellipse pathLength="1" cx="109" cy="34" rx="3.6" ry="2.6" transform="rotate(-20 109 34)"/><path pathLength="1" d="M99.4 37 V16"/><path pathLength="1" d="M112.4 33 V12"/><path pathLength="1" d="M99.4 16 L112.4 12"/><path pathLength="1" d="M99.4 20.5 L112.4 16.5"/></svg>
+            <h3>Wedding Ceremony</h3>
+            <p class="note">You choose up to four songs and we learn them for your ceremony. Bring us a hymn, a film score or the song from your first road trip. No genre is off the table.</p>
+            <ul class="option-list">
+              <li><strong>Prelude:</strong> 20 to 30 minutes of music while your guests are being seated</li>
+              <li><strong>Processional:</strong> Bridal party and bride entrance</li>
+              <li><strong>Special Song / Unity Song:</strong> Optional</li>
+              <li><strong>Recessional:</strong> Grand exit</li>
+            </ul>
+          </div>
+          <div class="option-card card fade-in">
+            <svg class="line-art option-art" viewBox="0 0 120 86" aria-hidden="true" focusable="false"><g transform="translate(32 82) rotate(14)"><ellipse pathLength="1" cx="0" cy="-44" rx="17" ry="3"/><path pathLength="1" d="M-17 -44 C -16 -32, -8 -28, 0 -28 C 8 -28, 16 -32, 17 -44"/><path pathLength="1" d="M-13.5 -38.5 C -8 -36.5, 8 -36.5, 13.5 -38.5"/><path pathLength="1" d="M0 -28 V-2"/><ellipse pathLength="1" cx="0" cy="-1" rx="11" ry="2.2"/><path pathLength="1" d="M-12 -48 c 2 -4.5 6.5 -4.5 7.5 -1 c 1 3 -3 4.5 -4.5 1.2"/></g><g transform="translate(88 82) rotate(-14)"><ellipse pathLength="1" cx="0" cy="-44" rx="17" ry="3"/><path pathLength="1" d="M-17 -44 C -16 -32, -8 -28, 0 -28 C 8 -28, 16 -32, 17 -44"/><path pathLength="1" d="M-13.5 -38.5 C -8 -36.5, 8 -36.5, 13.5 -38.5"/><path pathLength="1" d="M0 -28 V-2"/><ellipse pathLength="1" cx="0" cy="-1" rx="11" ry="2.2"/><circle pathLength="1" cx="8" cy="-48" r="2.6"/><path pathLength="1" d="M8.6 -50.5 C 9.6 -55, 12.5 -57, 15 -58"/></g><path pathLength="1" d="M60 22 V30 M56 26 H64"/><path pathLength="1" d="M52.5 21 L55 23.5 M67.5 21 L65 23.5"/><ellipse pathLength="1" cx="24" cy="20" rx="3.4" ry="2.4" transform="rotate(-20 24 20)"/><path pathLength="1" d="M27.2 19 V2"/><path pathLength="1" d="M27.2 2 C 29 6, 33.5 7, 32.5 13"/></svg>
+            <h3>Cocktail Hour</h3>
+            <p class="note">The perfect backdrop for mingling and celebrating after the ceremony.</p>
+            <ul class="option-list">
+              <li>1 full hour of music in your choice of genre</li>
+              <li>Classical, hymns, pop, rock, Disney and more</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section bg-cream">
+      <div class="wrap">
+        <div class="section-head center">
+          <p class="eyebrow center fade-in">Kind words</p>
+          <h2 class="h2 fade-in">From our couples</h2>
+        </div>
+        <div class="review-grid review-grid--three" data-stagger>
+          <figure class="review fade-in">
+            <blockquote>She was so lovely to work with and her music was stunning on the day of. She pulled our ceremony and dances together seamlessly and had beautiful versions of songs that we loved.</blockquote>
+            <figcaption>Molly <span>Wedding, 2026 &middot; via WeddingWire</span></figcaption>
+          </figure>
+          <figure class="review fade-in">
+            <blockquote>Rebecca was an absolutely amazing performer! We had her play violin at our ceremony and then sing at our cocktail hour, both absolutely flawless and everyone was asking me where I found her all night!</blockquote>
+            <figcaption>Grace H. <span>Wedding, 2026</span></figcaption>
+          </figure>
+          <figure class="review fade-in">
+            <blockquote>Rebecca did an amazing job. She really elevated our wedding ceremony. She did a great job at picking songs that matched our vibe and she played the songs that we picked perfectly. I highly recommend her!</blockquote>
+            <figcaption>Grace B. <span>Wedding, 2025 &middot; via The Knot</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
     <section class="section bg-white details">
       <div class="wrap">
         <div class="section-head center">
@@ -434,13 +496,13 @@
         <div class="details-grid" data-stagger>
           <div class="detail-item card has-art fade-in">
             <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="calendar"></svg></span>
-            <h3>Non-Refundable Deposit</h3>
-            <p>A deposit of $200 is required to secure your date.</p>
+            <h3>Deposit</h3>
+            <p>A $200 non-refundable deposit holds your date. The balance is due 30 days before the event.</p>
           </div>
           <div class="detail-item card has-art fade-in">
             <span class="card-art" aria-hidden="true"><svg class="line-art" data-art="road"></svg></span>
             <h3>Travel Fee*</h3>
-            <p>Travel is included within 30 minutes of Nashville, TN. Each additional hour is $50. Travel exceeding 3 hours will be discussed in consultation.</p>
+            <p>Travel is included within 30 minutes of Nashville, TN. Each additional hour is $50. For trips over 3 hours, we work it out with you first.</p>
           </div>
         </div>
       </div>
@@ -459,7 +521,7 @@
           <a href="https://instagram.com/augustinemusicandevents" target="_blank" rel="noopener">@augustinemusicandevents</a>
         </div>
         <div class="btn-row fade-in">
-          <a href="contact.html" class="btn btn-solid-light">Send a Message <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
+          <a href="contact.html?type=music" class="btn btn-solid-light">Check Your Date <svg class="arrow" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><path d="M0 5h14M10 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></a>
         </div>
       </div>
     </section>
@@ -495,7 +557,7 @@
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>&copy; 2026 Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
+      <p>&copy; <span data-year>2026</span> Augustine Music &amp; Events. All rights reserved. <a href="privacy.html" class="footer-privacy">Privacy</a> <a href="accessibility.html" class="footer-privacy">Accessibility</a></p>
       <p class="footer-credits"><span class="credit">Photography by <a href="https://www.instagram.com/erinelizabeth.photog?igsh=bGJ2ZzkxNmQ1M3Fk" target="_blank" rel="noopener" class="photo-credit-link">@erinelizabeth.photog</a></span> <span class="credit">Photography &amp; video by <a href="https://www.instagram.com/instilledvisuals" target="_blank" rel="noopener" class="photo-credit-link">@instilledvisuals</a></span></p>
     </div>
   </footer>

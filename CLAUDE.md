@@ -619,6 +619,18 @@ EmailJS and the Worker is the ticked labels joined with " + ", e.g. "Event Music
 Tablescapes"; the Worker stores it as free text and needed no change. Music price and package
 only count when music is ticked. `?type=tablescapes` and `?package=Name` still preselect.
 
+## Booking path (live since 2026-12-31)
+
+- **Service pages hand the choice to the form**: `contact.html?type=music|rentals|tablescapes`, `?package=Name`,
+  `?items=slug,slug` (catalog slugs, or `brass-collection`). The rentals page's "Add to request" buttons
+  (`js/request-list.js`) keep picks in `sessionStorage.ameItems`; `js/rental-picker.js` ticks them.
+- **`.book-bar`** (`js/site.js`) keeps the booking button in reach on phones, and shows on any screen once pieces are picked.
+- **Phone** on the form is optional and travels inside the message, so it needs no database change.
+- **"Hear Becca play"** on the music page links to her Instagram reels. The recordings are covers, so do not host them
+  here (owner's choice, 2026-12-31). "So Easy" (the duo with Justin) joins as a third tile once its reel is posted.
+- **Retired pages** (`services`, the old music packages page, the old rentals PDF) redirect from `src/index.js`.
+- Reviews on the site are word for word. Shorten only by leaving off whole sentences; never reword.
+
 ## Meta Pixel
 
 Added 2026-10-04 on `redesign` (approved by Justin) to measure Meta ads. Browser

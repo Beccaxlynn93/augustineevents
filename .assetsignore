@@ -76,3 +76,10 @@ Hey Lovely.ttf
 /Salad Plates.jpg
 /Single Assorted Brass Candlesticks.jpg
 /Wisteria Chandelier.jpg
+
+# --- retired pages (2026-12-31) ---
+# Out of date prices and services. Not uploaded, so the request reaches the Worker,
+# which redirects it (RETIRED in src/index.js).
+services.html
+Augustine Music Packages.html
+Augustine Wedding Rentals Catalog.pdf

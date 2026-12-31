@@ -55,7 +55,7 @@
           '<h4>Your ceremony</h4><ol class="pkg-timeline">' + timeline + '</ol>' +
           '<p class="pkg-note">We learn up to four songs chosen by you, so your ceremony feels personal to the two of you.</p>' +
           (coverage === 'cocktail'
-            ? '<h4>Cocktail hour</h4>' + list(['1 full hour of music in your choice of genre', 'Classical, pop/rock, Disney, and more'])
+            ? '<h4>Cocktail hour</h4>' + list(['1 full hour of music in your choice of genre', 'Classical, hymns, pop, rock, Disney and more'])
             : '') +
         '</section>' +
         '<section class="pkg-col"><div class="pkg-col-art">' + art('calendar') + '</div>' +
